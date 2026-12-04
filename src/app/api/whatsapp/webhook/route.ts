@@ -932,7 +932,14 @@ async function processMessage(
   // the account has enabled it. Awaited inside `after()` (same reason as
   // the webhook dispatch below); `dispatchInboundToAiReply` owns its
   // eligibility gates + try/catch and never throws.
-  if (!contentConsumed && !interactiveReplyId && inboundText.trim()) {
+  const isCustomerMedia = ['image', 'document', 'audio', 'video'].includes(
+    String(contentType),
+  )
+  if (
+    !contentConsumed &&
+    !interactiveReplyId &&
+    (inboundText.trim() || isCustomerMedia)
+  ) {
     await dispatchInboundToAiReply({
       accountId,
       conversationId: conversation.id,
