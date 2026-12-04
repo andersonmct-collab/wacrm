@@ -33,10 +33,23 @@ export interface AiConfig {
   embeddingsApiKey: string | null
 }
 
+/**
+ * A file the customer sent (PontuAll: photo or PDF of the power bill).
+ * `buildConversationContext` fills the reference (`url`/`mimeType`);
+ * `hydrateAttachments` downloads it into base64 `data`. Providers only
+ * send attachments that carry `data`.
+ */
+export interface AiAttachment {
+  mimeType: string
+  url?: string | null
+  data?: string
+}
+
 /** A single conversation turn in the shape both providers accept. */
 export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
+  attachments?: AiAttachment[]
 }
 
 /**
