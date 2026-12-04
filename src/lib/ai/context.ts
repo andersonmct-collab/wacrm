@@ -6,6 +6,8 @@ interface DbMessage {
   sender_type: 'customer' | 'agent' | 'bot'
   content_type: string
   content_text: string | null
+  media_url?: string | null
+  media_type?: string | null
 }
 
 // PontuAll: media the customer sends (a photo of the power bill, a PDF,
@@ -41,7 +43,7 @@ export async function buildConversationContext(
 ): Promise<ChatMessage[]> {
   const { data, error } = await db
     .from('messages')
-    .select('sender_type, content_type, content_text')
+    .select('sender_type, content_type, content_text, media_url, media_type')
     .eq('conversation_id', conversationId)
     .in('content_type', ['text', 'image', 'document', 'audio', 'video'])
     .order('created_at', { ascending: false })
@@ -53,8 +55,22 @@ export async function buildConversationContext(
   return rows
     .map((m) => ({ m, text: toText(m) }))
     .filter(({ text }) => text.length > 0)
-    .map(({ m, text }) => ({
-      role: m.sender_type === 'customer' ? 'user' : 'assistant',
-      content: text,
-    }))
+    .map(({ m, text }): ChatMessage => {
+      const msg: ChatMessage = {
+        role: m.sender_type === 'customer' ? 'user' : 'assistant',
+        content: text,
+      }
+      // Reference the customer's photo / PDF so the reply path can
+      // download it and let the model actually read it.
+      if (
+        m.sender_type === 'customer' &&
+        m.media_url &&
+        (m.content_type === 'image' || m.content_type === 'document')
+      ) {
+        msg.attachments = [
+          { mimeType: (m.media_type ?? '').split(';')[0].trim(), url: m.media_url },
+        ]
+      }
+      return msg
+    })
 }
