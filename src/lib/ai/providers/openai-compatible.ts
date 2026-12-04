@@ -125,6 +125,11 @@ export async function generateOpenAiCompatible(
         model,
         messages: [{ role: 'system', content: systemPrompt }, ...mergeConsecutive(messages).map(toOpenAiMessage)],
         max_tokens: MAX_OUTPUT_TOKENS,
+        // PontuAll: optional, e.g. "low" for Gemini — faster replies and
+        // less of the token budget spent on hidden reasoning.
+        ...(process.env.AI_REASONING_EFFORT
+          ? { reasoning_effort: process.env.AI_REASONING_EFFORT }
+          : {}),
       }),
       signal: AbortSignal.timeout(timeoutMs),
     })

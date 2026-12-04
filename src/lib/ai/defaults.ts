@@ -25,7 +25,13 @@ export const HANDOFF_SENTINEL = '[[HANDOFF]]'
 
 /** Cap on generated reply length — keeps WhatsApp replies short and
  *  bounds token spend on the caller's own key. */
-export const MAX_OUTPUT_TOKENS = 1024
+export const MAX_OUTPUT_TOKENS = (() => {
+  // PontuAll: "thinking" models (Gemini 3.x Flash) spend part of this
+  // budget on reasoning, which cut replies off mid-sentence at 1024.
+  // Override with AI_MAX_OUTPUT_TOKENS.
+  const raw = Number(process.env.AI_MAX_OUTPUT_TOKENS)
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 1024
+})()
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000
 const DEFAULT_CONTEXT_MESSAGE_LIMIT = 20
