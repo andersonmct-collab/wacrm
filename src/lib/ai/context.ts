@@ -4,7 +4,25 @@ import { aiContextMessageLimit } from './defaults'
 
 interface DbMessage {
   sender_type: 'customer' | 'agent' | 'bot'
+  content_type: string
   content_text: string | null
+}
+
+// PontuAll: media the customer sends (a photo of the power bill, a PDF,
+// a voice note) is shown to the model as a short placeholder so the bot
+// can acknowledge it instead of ignoring it.
+const MEDIA_LABELS: Record<string, string> = {
+  image: '[O cliente enviou uma imagem]',
+  document: '[O cliente enviou um documento/PDF]',
+  audio: '[O cliente enviou um áudio]',
+  video: '[O cliente enviou um vídeo]',
+}
+
+function toText(m: DbMessage): string {
+  const text = (m.content_text ?? '').trim()
+  const label = MEDIA_LABELS[m.content_type]
+  if (!label) return text
+  return text ? `${label} ${text}` : label
 }
 
 /**
@@ -23,9 +41,9 @@ export async function buildConversationContext(
 ): Promise<ChatMessage[]> {
   const { data, error } = await db
     .from('messages')
-    .select('sender_type, content_text')
+    .select('sender_type, content_type, content_text')
     .eq('conversation_id', conversationId)
-    .eq('content_type', 'text')
+    .in('content_type', ['text', 'image', 'document', 'audio', 'video'])
     .order('created_at', { ascending: false })
     .limit(limit)
 
@@ -33,9 +51,10 @@ export async function buildConversationContext(
 
   const rows = ((data ?? []) as DbMessage[]).reverse()
   return rows
-    .filter((m) => m.content_text && m.content_text.trim())
-    .map((m) => ({
+    .map((m) => ({ m, text: toText(m) }))
+    .filter(({ text }) => text.length > 0)
+    .map(({ m, text }) => ({
       role: m.sender_type === 'customer' ? 'user' : 'assistant',
-      content: m.content_text!.trim(),
+      content: text,
     }))
 }
