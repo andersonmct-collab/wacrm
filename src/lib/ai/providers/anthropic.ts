@@ -2,6 +2,7 @@ import { AiError, type ChatMessage, type ProviderResult } from '../types'
 import { MAX_OUTPUT_TOKENS } from '../defaults'
 import {
   mergeConsecutive,
+  readyAttachments,
   normalizeUsage,
   providerHttpError,
   toNetworkError,
@@ -37,6 +38,25 @@ function normalizeForAnthropic(messages: ChatMessage[]): ChatMessage[] {
   return merged
 }
 
+/** Anthropic content blocks: images and PDFs as base64 sources. */
+function toAnthropicMessage(m: ChatMessage): {
+  role: 'user' | 'assistant'
+  content: string | Record<string, unknown>[]
+} {
+  const files = readyAttachments(m)
+  if (!files.length || m.role !== 'user') return { role: m.role, content: m.content }
+  return {
+    role: m.role,
+    content: [
+      ...files.map((f) => ({
+        type: f.mimeType === 'application/pdf' ? 'document' : 'image',
+        source: { type: 'base64', media_type: f.mimeType, data: f.data },
+      })),
+      { type: 'text', text: m.content },
+    ],
+  }
+}
+
 /**
  * Call Anthropic's Messages endpoint with the caller's own key.
  * Returns the raw assistant text + token usage (handoff parsing happens
@@ -58,7 +78,7 @@ export async function generateAnthropic(args: ProviderArgs): Promise<ProviderRes
         model,
         system: systemPrompt,
         max_tokens: MAX_OUTPUT_TOKENS,
-        messages: normalizeForAnthropic(messages),
+        messages: normalizeForAnthropic(messages).map(toAnthropicMessage),
       }),
       signal: AbortSignal.timeout(timeoutMs),
     })

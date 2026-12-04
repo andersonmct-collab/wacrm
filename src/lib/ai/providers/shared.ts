@@ -1,4 +1,4 @@
-import { AiError, type AiUsage, type ChatMessage } from '../types'
+import { AiError, type AiAttachment, type AiUsage, type ChatMessage } from '../types'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('LibErrors')
@@ -104,11 +104,45 @@ export function mergeConsecutive(messages: ChatMessage[]): ChatMessage[] {
   const out: ChatMessage[] = []
   for (const m of messages) {
     const last = out[out.length - 1]
+    const files = readyAttachments(m)
     if (last && last.role === m.role) {
       last.content = `${last.content}\n\n${m.content}`
+      if (files.length) last.attachments = [...(last.attachments ?? []), ...files]
     } else {
-      out.push({ role: m.role, content: m.content })
+      out.push({
+        role: m.role,
+        content: m.content,
+        ...(files.length ? { attachments: files } : {}),
+      })
     }
   }
   return out
+}
+
+/** Attachments that were downloaded and can be sent to a provider. */
+export function readyAttachments(m: ChatMessage): AiAttachment[] {
+  return (m.attachments ?? []).filter((a) => !!a.data && !!a.mimeType)
+}
+
+/**
+ * OpenAI-style message (also used by OpenAI-compatible providers such
+ * as Gemini): plain string content, or a parts array when the turn
+ * carries images / PDFs (sent as base64 data URIs).
+ */
+export function toOpenAiMessage(m: ChatMessage): {
+  role: 'user' | 'assistant'
+  content: string | Record<string, unknown>[]
+} {
+  const files = readyAttachments(m)
+  if (!files.length || m.role !== 'user') return { role: m.role, content: m.content }
+  return {
+    role: m.role,
+    content: [
+      { type: 'text', text: m.content },
+      ...files.map((f) => ({
+        type: 'image_url',
+        image_url: { url: `data:${f.mimeType};base64,${f.data}` },
+      })),
+    ],
+  }
 }

@@ -9,6 +9,7 @@ import { HANDOFF_SENTINEL, aiRequestTimeoutMs } from './defaults'
 import { generateOpenAi } from './providers/openai'
 import { generateOpenAiCompatible } from './providers/openai-compatible'
 import { generateAnthropic } from './providers/anthropic'
+import { stripAttachments } from './media'
 
 export interface GenerateArgs {
   config: AiConfig
@@ -35,22 +36,33 @@ export async function generateReply(args: GenerateArgs): Promise<GenerateResult>
     baseUrl: config.baseUrl,
   }
 
+  const call = (msgs: ChatMessage[]) => {
+    const a = { ...providerArgs, messages: msgs }
+    switch (config.provider) {
+      case 'openai':
+        return generateOpenAi(a)
+      case 'openai_compatible':
+        return generateOpenAiCompatible(a)
+      case 'anthropic':
+        return generateAnthropic(a)
+      default:
+        throw new AiError(`Unsupported AI provider: ${config.provider}`, {
+          code: 'unsupported_provider',
+          status: 400,
+        })
+    }
+  }
+
   let result: { text: string; usage: AiUsage | null }
-  switch (config.provider) {
-    case 'openai':
-      result = await generateOpenAi(providerArgs)
-      break
-    case 'openai_compatible':
-      result = await generateOpenAiCompatible(providerArgs)
-      break
-    case 'anthropic':
-      result = await generateAnthropic(providerArgs)
-      break
-    default:
-      throw new AiError(`Unsupported AI provider: ${config.provider}`, {
-        code: 'unsupported_provider',
-        status: 400,
-      })
+  try {
+    result = await call(messages)
+  } catch (err) {
+    // PontuAll: if the model/provider refuses the photo or PDF, answer
+    // anyway from the text alone rather than leaving the customer hanging.
+    const hasFiles = messages.some((m) => m.attachments?.some((f) => f.data))
+    if (!hasFiles || (err instanceof AiError && err.code === 'invalid_key')) throw err
+    console.warn('[ai] provider rejected attachments, retrying text-only:', err)
+    result = await call(stripAttachments(messages))
   }
 
   return parseGeneration(result.text, result.usage)
