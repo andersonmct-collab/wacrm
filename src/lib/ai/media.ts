@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { ChatMessage } from './types'
+import type { AiConfig, ChatMessage } from './types'
 import { loadAccountMetaCredentials } from '@/lib/flows/meta-send'
 import { downloadMedia, getMediaUrl } from '@/lib/whatsapp/meta-api'
 
@@ -51,6 +51,82 @@ async function fetchBytes(
   return downloadMedia({ downloadUrl: info.url, accessToken })
 }
 
+const MAX_AUDIO_BYTES = 15 * 1024 * 1024
+const AUDIO_LABEL = '[O cliente enviou um áudio]'
+const TRANSCRIBE_PROMPT =
+  'Transcreva fielmente este áudio de WhatsApp em português do Brasil. ' +
+  'Responda somente com a transcrição, sem comentários. Se não houver fala, responda: (áudio sem fala)'
+
+const GEMINI_HOST = 'generativelanguage.googleapis.com'
+
+/**
+ * Turn a voice note into text. Uses Gemini (the account key when the
+ * agent runs on Gemini, or GEMINI_API_KEY) or OpenAI's transcription
+ * endpoint when the agent runs on OpenAI. Returns null when no
+ * transcription route is available or it fails.
+ */
+async function transcribeAudio(
+  config: AiConfig,
+  buffer: Buffer,
+  mimeType: string,
+): Promise<string | null> {
+  const usesGemini = !!config.baseUrl && config.baseUrl.includes(GEMINI_HOST)
+  const geminiKey = usesGemini ? config.apiKey : process.env.GEMINI_API_KEY
+  if (geminiKey) {
+    const model = usesGemini
+      ? config.model
+      : process.env.GEMINI_TRANSCRIBE_MODEL || 'gemini-3.6-flash'
+    const res = await fetch(
+      `https://${GEMINI_HOST}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { inline_data: { mime_type: mimeType, data: buffer.toString('base64') } },
+                { text: TRANSCRIBE_PROMPT },
+              ],
+            },
+          ],
+        }),
+        signal: AbortSignal.timeout(40_000),
+      },
+    )
+    if (!res.ok) {
+      console.warn('[ai media] Gemini transcription failed:', res.status, await res.text().catch(() => ''))
+      return null
+    }
+    const data = (await res.json().catch(() => null)) as {
+      candidates?: { content?: { parts?: { text?: string }[] } }[]
+    } | null
+    const text = data?.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text ?? '')
+      .join('')
+      .trim()
+    return text || null
+  }
+  if (config.provider === 'openai') {
+    const form = new FormData()
+    const ext = mimeType.includes('mpeg') ? 'mp3' : mimeType.includes('mp4') ? 'm4a' : 'ogg'
+    form.append('file', new Blob([new Uint8Array(buffer)], { type: mimeType }), `audio.${ext}`)
+    form.append('model', process.env.OPENAI_TRANSCRIBE_MODEL || 'whisper-1')
+    form.append('language', 'pt')
+    const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${config.apiKey}` },
+      body: form,
+      signal: AbortSignal.timeout(40_000),
+    })
+    if (!res.ok) return null
+    const data = (await res.json().catch(() => null)) as { text?: string } | null
+    return data?.text?.trim() || null
+  }
+  return null
+}
+
 /**
  * Download the newest customer photos / PDFs (up to MAX_FILES) into
  * base64 on the messages, in place. Older references are discarded so
@@ -60,11 +136,39 @@ export async function hydrateAttachments(
   db: SupabaseClient,
   accountId: string,
   messages: ChatMessage[],
+  config?: AiConfig,
 ): Promise<void> {
   let budget = MAX_FILES
+  let audioBudget = MAX_FILES
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]
     if (!m.attachments?.length) continue
+
+    // Voice note: transcribe once, save the text on the message (so the
+    // inbox shows it and we never pay to transcribe it again).
+    const audio = m.attachments[0]
+    if (audio.mimeType.startsWith('audio/')) {
+      delete m.attachments
+      if (!config || audioBudget <= 0 || !audio.url) continue
+      audioBudget--
+      try {
+        const got = await fetchBytes(db, accountId, audio.url)
+        if (!got || got.buffer.length > MAX_AUDIO_BYTES) continue
+        const mime = (audio.mimeType || got.contentType || 'audio/ogg').split(';')[0].trim()
+        const transcript = await transcribeAudio(config, got.buffer, mime)
+        if (!transcript) continue
+        m.content = `${AUDIO_LABEL} (transcrição): ${transcript}`
+        if (audio.messageId) {
+          await db
+            .from('messages')
+            .update({ content_text: `🎤 ${transcript}` })
+            .eq('id', audio.messageId)
+        }
+      } catch (err) {
+        console.warn('[ai media] could not transcribe audio (continuing):', err)
+      }
+      continue
+    }
     if (budget <= 0) {
       delete m.attachments
       continue

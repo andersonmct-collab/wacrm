@@ -99,7 +99,7 @@ export async function dispatchInboundToAiReply(
 
     // PontuAll: download the customer's recent photos / PDFs so the model
     // can read the power bill itself. Best effort, never throws.
-    await hydrateAttachments(db, accountId, messages)
+    await hydrateAttachments(db, accountId, messages, config)
 
     // Account-wide throttle on the shared BYO key. The per-conversation
     // cap bounds one thread; this bounds a burst across many threads (a
@@ -197,6 +197,22 @@ export async function dispatchInboundToAiReply(
           .update({ assigned_agent_id: config.handoffAgentId })
           .eq('id', conversationId)
           .is('assigned_agent_id', null)
+      }
+      // PontuAll: the model may write a last message before handing off
+      // ("o Anderson vai preparar um orçamento personalizado…"). Send it
+      // so the customer knows a human is taking over, instead of silence.
+      if (
+        text &&
+        !(inboundMessageId && (await hasNewerInbound(db, conversationId, inboundMessageId)))
+      ) {
+        await engineSendText({
+          accountId,
+          userId: configOwnerUserId,
+          conversationId,
+          contactId,
+          text,
+          aiGenerated: true,
+        })
       }
       return
     }

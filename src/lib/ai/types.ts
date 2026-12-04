@@ -43,6 +43,8 @@ export interface AiAttachment {
   mimeType: string
   url?: string | null
   data?: string
+  /** Row id in `messages` (voice notes: where the transcript is saved). */
+  messageId?: string | null
 }
 
 /** A single conversation turn in the shape both providers accept. */

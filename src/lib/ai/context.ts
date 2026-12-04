@@ -3,6 +3,7 @@ import type { ChatMessage } from './types'
 import { aiContextMessageLimit } from './defaults'
 
 interface DbMessage {
+  id?: string
   sender_type: 'customer' | 'agent' | 'bot'
   content_type: string
   content_text: string | null
@@ -24,6 +25,9 @@ function toText(m: DbMessage): string {
   const text = (m.content_text ?? '').trim()
   const label = MEDIA_LABELS[m.content_type]
   if (!label) return text
+  if (m.content_type === 'audio' && text) {
+    return `${label} (transcrição): ${text.replace(/^🎤\s*/, '')}`
+  }
   return text ? `${label} ${text}` : label
 }
 
@@ -43,7 +47,7 @@ export async function buildConversationContext(
 ): Promise<ChatMessage[]> {
   const { data, error } = await db
     .from('messages')
-    .select('sender_type, content_type, content_text, media_url, media_type')
+    .select('id, sender_type, content_type, content_text, media_url, media_type')
     .eq('conversation_id', conversationId)
     .in('content_type', ['text', 'image', 'document', 'audio', 'video'])
     .order('created_at', { ascending: false })
@@ -69,6 +73,22 @@ export async function buildConversationContext(
       ) {
         msg.attachments = [
           { mimeType: (m.media_type ?? '').split(';')[0].trim(), url: m.media_url },
+        ]
+      }
+      // Voice notes not transcribed yet (no text): reference them so the
+      // reply path can transcribe once and save the text on the message.
+      if (
+        m.sender_type === 'customer' &&
+        m.media_url &&
+        m.content_type === 'audio' &&
+        !(m.content_text ?? '').trim()
+      ) {
+        msg.attachments = [
+          {
+            mimeType: (m.media_type ?? 'audio/ogg').split(';')[0].trim(),
+            url: m.media_url,
+            messageId: m.id ?? null,
+          },
         ]
       }
       return msg
