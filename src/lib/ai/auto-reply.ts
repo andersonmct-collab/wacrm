@@ -6,6 +6,7 @@ import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
 import { buildHandoffSummary } from './handoff'
+import { sendOwnerAlert } from './owner-alert'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
@@ -201,8 +202,12 @@ export async function dispatchInboundToAiReply(
       // PontuAll: the model may write a last message before handing off
       // ("o Anderson vai preparar um orçamento personalizado…"). Send it
       // so the customer knows a human is taking over, instead of silence.
+      // If the model handed off WITHOUT writing anything, send a short
+      // default message so the customer is never left in silence.
+      const handoffText =
+        text ||
+        'Boa pergunta! Vou pedir pro Anderson, nosso responsável técnico, te responder isso certinho. Ele te chama por aqui em instantes. 😉'
       if (
-        text &&
         !(inboundMessageId && (await hasNewerInbound(db, conversationId, inboundMessageId)))
       ) {
         await engineSendText({
@@ -210,10 +215,23 @@ export async function dispatchInboundToAiReply(
           userId: configOwnerUserId,
           conversationId,
           contactId,
-          text,
+          text: handoffText,
           aiGenerated: true,
         })
       }
+      // PontuAll: avisa o dono no WhatsApp pessoal (modelo aprovado na Meta).
+      const lastCustomer = [...messages]
+        .reverse()
+        .find((m) => m.role === 'user' && m.content.trim())
+      await sendOwnerAlert(db, {
+        accountId,
+        conversationId,
+        contactId,
+        reason: text
+          ? 'a IA passou a conversa para você'
+          : 'a IA não soube responder e passou a conversa para você',
+        lastMessage: lastCustomer?.content ?? '',
+      })
       return
     }
 
