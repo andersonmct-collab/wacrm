@@ -112,6 +112,18 @@ export async function dispatchInboundToAiReply(
       return
     }
 
+    // Humanising pause + debounce (PontuAll). Wait a few seconds before
+    // answering so the reply doesn't feel instant, and so a customer who
+    // sends their question in several bubbles gets ONE answer to all of
+    // them: if a newer inbound lands during the pause, this dispatch
+    // stands down and the newer message's dispatch answers with the full
+    // context. Configure with AI_REPLY_DELAY_MS (default 0 = off).
+    const delayMs = aiReplyDelayMs()
+    if (delayMs > 0 && inboundMessageId) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs))
+      if (await hasNewerInbound(db, conversationId, inboundMessageId)) return
+    }
+
     // Every gate has passed — we're committed to attempting a reply, so
     // show the customer "typing…" (and mark their message read) while the
     // retrieval + LLM round trips run. Meta clears the indicator after
@@ -224,6 +236,11 @@ export async function dispatchInboundToAiReply(
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }
+}
+
+function aiReplyDelayMs(): number {
+  const raw = Number(process.env.AI_REPLY_DELAY_MS)
+  return Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 20_000) : 0
 }
 
 async function hasNewerInbound(
