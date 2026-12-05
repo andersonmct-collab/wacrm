@@ -44,6 +44,13 @@ export function aiRequestTimeoutMs(): number {
 
 /** How many recent text messages to feed the model. Override with
  *  `AI_CONTEXT_MESSAGE_LIMIT`. */
+/** PontuAll: horas sem resposta do Anderson antes de a IA voltar a uma
+ *  conversa que ela mesma passou para humano. AI_HANDOFF_QUIET_HOURS. */
+export function aiHandoffQuietHours(): number {
+  const raw = Number(process.env.AI_HANDOFF_QUIET_HOURS)
+  return Number.isFinite(raw) && raw >= 0 ? raw : 4
+}
+
 export function aiContextMessageLimit(): number {
   const raw = Number(process.env.AI_CONTEXT_MESSAGE_LIMIT)
   return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : DEFAULT_CONTEXT_MESSAGE_LIMIT

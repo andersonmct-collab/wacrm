@@ -4,7 +4,7 @@ import { buildConversationContext } from './context'
 import { hydrateAttachments } from './media'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
-import { buildSystemPrompt } from './defaults'
+import { buildSystemPrompt, aiHandoffQuietHours } from './defaults'
 import { buildHandoffSummary } from './handoff'
 import { sendOwnerAlert } from './owner-alert'
 import { logAiUsage } from './usage'
@@ -85,12 +85,57 @@ export async function dispatchInboundToAiReply(
 
     const { data: conv, error: convErr } = await db
       .from('conversations')
-      .select('assigned_agent_id, ai_autoreply_disabled, ai_reply_count')
+      .select('assigned_agent_id, ai_autoreply_disabled, ai_reply_count, ai_handoff_summary')
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
     if (conv.assigned_agent_id) return // a human owns this thread
-    if (conv.ai_autoreply_disabled) return // handed off / turned off here
+
+    // PontuAll: volta automática depois de uma passagem para humano.
+    // Só vale para pausas feitas pela própria IA (têm ai_handoff_summary);
+    // uma pausa manual ("Assumir") continua respeitada. Se o Anderson
+    // respondeu o cliente nas últimas horas, a IA fica quieta; se não, a IA
+    // volta e responde a nova mensagem, avisando que a dúvida anterior
+    // continua com o Anderson.
+    let resumeNote = ''
+    if (conv.ai_autoreply_disabled) {
+      if (!conv.ai_handoff_summary) return // pausa manual
+      const quietMs = aiHandoffQuietHours() * 3600_000
+      const { data: lastHuman } = await db
+        .from('messages')
+        .select('created_at')
+        .eq('conversation_id', conversationId)
+        .neq('sender_type', 'customer')
+        .eq('ai_generated', false)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (
+        lastHuman?.created_at &&
+        Date.now() - new Date(lastHuman.created_at).getTime() < quietMs
+      ) {
+        return // o Anderson está atendendo esta conversa
+      }
+      await db
+        .from('conversations')
+        .update({ ai_autoreply_disabled: false })
+        .eq('id', conversationId)
+      resumeNote =
+        '\n\nSITUAÇÃO DESTA CONVERSA (importante)\n' +
+        'Antes, você passou uma dúvida deste cliente para o Anderson, e ele ainda não respondeu. ' +
+        `Resumo da passagem: ${conv.ai_handoff_summary}\n` +
+        '- Se a nova mensagem for uma dúvida que você consegue responder (preço, financiamento, prazos, etapas, garantias, marcas, como funciona), responda normalmente.\n' +
+        '- Se fizer sentido, diga numa frase curta que, sobre a dúvida anterior, você já chamou o Anderson de novo e ele responde assim que estiver disponível.\n' +
+        '- Se o cliente só estiver cobrando a resposta do Anderson, peça desculpa pela demora, diga que já chamou ele de novo e termine com [[HANDOFF]].'
+      // Avisa o dono de novo: o cliente voltou a escrever enquanto esperava.
+      void sendOwnerAlert(db, {
+        accountId,
+        conversationId,
+        contactId,
+        reason: 'o cliente escreveu de novo enquanto esperava sua resposta',
+        lastMessage: conv.ai_handoff_summary,
+      })
+    }
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
     if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) return
@@ -149,7 +194,7 @@ export async function dispatchInboundToAiReply(
     )
 
     const systemPrompt = buildSystemPrompt({
-      userPrompt: config.systemPrompt,
+      userPrompt: config.systemPrompt + resumeNote,
       mode: 'auto_reply',
       knowledge,
     })
