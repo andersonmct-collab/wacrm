@@ -1,5 +1,6 @@
 "use client";
 
+import { useBackCloses } from "@/hooks/use-back-closes";
 import { Suspense, useState, useCallback, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -522,6 +523,14 @@ function InboxPageInner() {
     router.replace("/inbox", { scroll: false });
   }, [router]);
 
+  // PontuAll: o "voltar" do celular fecha a conversa (volta para a
+  // lista) em vez de sair do Inbox. A flechinha de cima usa o mesmo
+  // caminho para não deixar sobra no histórico.
+  const requestCloseConversation = useBackCloses(
+    activeConversation !== null,
+    handleCloseConversation,
+  );
+
 
   const handleMessagesLoaded = useCallback(
     (loaded: Message[], conversationId: string) => {
@@ -646,7 +655,7 @@ function InboxPageInner() {
             onUpdateMessage={handleUpdateMessage}
             onStatusChange={handleStatusChange}
             onAssignChange={handleAssignChange}
-            onBack={handleCloseConversation}
+            onBack={requestCloseConversation}
             resyncToken={resyncToken}
             onRefresh={handleManualRefresh}
             contactPanelOpen={contactPanelOpen}
