@@ -1,5 +1,6 @@
 import { NextResponse, after } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { recordAdReferral, type WhatsAppReferral } from '@/lib/whatsapp/ad-referral'
 import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
 import { mirrorInboundMedia } from '@/lib/whatsapp/mirror-inbound-media'
@@ -99,6 +100,12 @@ interface WhatsAppMessage {
   button?: { text?: string; payload?: string }
   /** Present when the customer swipe-replies to one of our messages. */
   context?: { id: string }
+  /**
+   * PontuAll: present on the first message of someone who tapped a
+   * Click-to-WhatsApp ad (or a post). Carries the ad id and `ctwa_clid`,
+   * stored in `ad_referrals` (migration 062) for the Conversions API.
+   */
+  referral?: WhatsAppReferral
   /**
    * Why Meta could not hand this message over. Set on a `type:
    * 'unsupported'` delivery — a view-once photo, a poll, a disappearing
@@ -771,6 +778,18 @@ async function processMessage(
       message.id
     )
     return
+  }
+
+  // PontuAll: guarda de qual anúncio veio a conversa (migration 062).
+  if (message.referral) {
+    await recordAdReferral(supabaseAdmin(), {
+      accountId,
+      conversationId: conversation.id,
+      contactId: contactRecord.id,
+      waMessageId: message.id,
+      referral: message.referral,
+      receivedAt,
+    })
   }
 
   const isFirstInboundMessage = await claimFirstInboundMessage(

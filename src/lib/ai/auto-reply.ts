@@ -85,7 +85,7 @@ export async function dispatchInboundToAiReply(
 
     const { data: conv, error: convErr } = await db
       .from('conversations')
-      .select('assigned_agent_id, ai_autoreply_disabled, ai_reply_count, ai_handoff_summary')
+      .select('assigned_agent_id, ai_autoreply_disabled, ai_reply_count, ai_handoff_summary, last_ad_headline, last_ad_at')
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
@@ -194,7 +194,7 @@ export async function dispatchInboundToAiReply(
     )
 
     const systemPrompt = buildSystemPrompt({
-      userPrompt: config.systemPrompt + resumeNote,
+      userPrompt: config.systemPrompt + resumeNote + adNote(conv),
       mode: 'auto_reply',
       knowledge,
     })
@@ -366,4 +366,21 @@ async function showTypingIndicator(
   } catch (err) {
     console.warn('[ai auto-reply] typing indicator failed (continuing):', err)
   }
+}
+
+/**
+ * PontuAll (migration 062): avisa a IA quando o contato chegou por um
+ * anúncio, para ela retomar a oferta que a pessoa viu em vez de começar
+ * do zero. Só vale para anúncio recente (até 3 dias).
+ */
+function adNote(conv: { last_ad_headline?: string | null; last_ad_at?: string | null }): string {
+  if (!conv.last_ad_at) return ''
+  const ageMs = Date.now() - new Date(conv.last_ad_at).getTime()
+  if (!Number.isFinite(ageMs) || ageMs > 3 * 24 * 60 * 60 * 1000) return ''
+  const title = conv.last_ad_headline?.trim()
+  return (
+    '\n\n[Contexto interno] Este cliente chegou clicando num anúncio da PontuAll no Facebook/Instagram' +
+    (title ? ` (título do anúncio: "${title.slice(0, 200)}")` : '') +
+    '. Considere essa oferta como o assunto de interesse dele, sem mencionar que é um anúncio.'
+  )
 }

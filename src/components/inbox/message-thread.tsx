@@ -26,8 +26,7 @@ import {
   ArrowLeft,
   RefreshCw,
   PanelRightOpen,
-  PanelRightClose,
-} from "lucide-react";
+  PanelRightClose, Megaphone } from "lucide-react";
 import { format, isToday, isYesterday, differenceInHours } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
@@ -1279,6 +1278,19 @@ export function MessageThread({
           </div>
         )}
       </div>
+
+      {/* PontuAll: de qual anúncio veio o contato (migration 062). */}
+      {conversation.last_ad_at && (
+        <div className="flex items-center gap-2 border-t bg-blue-50 px-4 py-1.5 text-xs text-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
+          <Megaphone className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">
+            Veio de anúncio
+            {conversation.last_ad_headline ? `: “${conversation.last_ad_headline}”` : ""}
+            {" · "}
+            {new Date(conversation.last_ad_at).toLocaleDateString("pt-BR")}
+          </span>
+        </div>
+      )}
 
       {/* AI auto-reply banner — take over an active bot, or resume it
           after a handoff. Renders nothing unless the account has

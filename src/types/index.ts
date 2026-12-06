@@ -195,6 +195,10 @@ export interface Conversation {
   ai_autoreply_disabled?: boolean;
   ai_reply_count?: number;
   ai_handoff_summary?: string | null;
+  /** PontuAll (migration 062): último anúncio Click-to-WhatsApp que trouxe o contato. */
+  last_ad_source_id?: string | null;
+  last_ad_headline?: string | null;
+  last_ad_at?: string | null;
 }
 
 // ============================================================
