@@ -6,6 +6,7 @@ import Script from "next/script";
 import "./globals.css";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { ThemedToaster } from "@/components/themed-toaster";
+import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 import {
   DEFAULT_MODE,
   DEFAULT_THEME,
@@ -39,6 +40,14 @@ const metadata: Metadata = {
   },
   icons: {
     icon: [{ url: "/icon" }],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  // PontuAll: app instalável (manifest em src/app/manifest.ts).
+  applicationName: "PontuAll CRM",
+  appleWebApp: {
+    capable: true,
+    title: "PontuAll",
+    statusBarStyle: "black-translucent",
   },
   formatDetection: {
     email: false,
@@ -119,6 +128,7 @@ export default async function RootLayout({
           <ThemeProvider>
             {children}
             <ThemedToaster />
+            <ServiceWorkerRegister />
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>

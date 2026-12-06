@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { decrypt } from '@/lib/whatsapp/encryption'
+import { clipText, inboxUrl, sendPushToAccount } from '@/lib/push/send'
 
 /**
  * PontuAll: avisa o dono no WhatsApp pessoal quando a IA passa uma
@@ -37,6 +38,10 @@ export async function sendOwnerAlert(
     lastMessage: string
   },
 ): Promise<void> {
+  // Push no app instalável: sempre, independente do aviso no WhatsApp
+  // (que pode estar desligado ou sem modelo aprovado).
+  const pushDone = sendHandoffPush(db, args)
+
   try {
     if (process.env.OWNER_ALERT_DISABLED === '1') return
     const to = (process.env.OWNER_ALERT_PHONE || DEFAULT_OWNER_PHONE).replace(/\D/g, '')
@@ -109,5 +114,34 @@ export async function sendOwnerAlert(
     }
   } catch (err) {
     console.warn('[owner-alert] erro inesperado:', err)
+  } finally {
+    await pushDone
+  }
+}
+
+async function sendHandoffPush(
+  db: SupabaseClient,
+  args: { accountId: string; conversationId: string; contactId: string; reason: string; lastMessage: string },
+): Promise<void> {
+  try {
+    const { data: contact } = await db
+      .from('contacts')
+      .select('name, phone')
+      .eq('id', args.contactId)
+      .maybeSingle()
+    const name = String(contact?.name || contact?.phone || 'Cliente')
+    const last = args.lastMessage.trim()
+    await sendPushToAccount(db, args.accountId, {
+      kind: 'handoff',
+      title: `🙋 ${clipText(name, 50)} precisa de você`,
+      body: last
+        ? `${clipText(args.reason, 80)}\n“${clipText(last, 160)}”`
+        : clipText(args.reason, 120),
+      url: inboxUrl(args.conversationId),
+      // Tag própria: uma mensagem nova do cliente não apaga este aviso.
+      tag: `handoff-${args.conversationId}`,
+    })
+  } catch (err) {
+    console.warn('[owner-alert] push falhou:', err)
   }
 }

@@ -23,6 +23,7 @@ import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
+import { inboxUrl, previewForMessage, sendPushToAccount } from '@/lib/push/send'
 import {
   applyBroadcastRecipientStatus,
   flagBroadcastReply,
@@ -796,6 +797,18 @@ async function processMessage(
   if (convError) {
     console.error('Error updating conversation:', convError)
   }
+
+  // PontuAll: push para o app instalável (aparelhos com "todas as
+  // mensagens" ligado). Awaited dentro do after(), nunca lança erro.
+  await sendPushToAccount(supabaseAdmin(), accountId, {
+    kind: 'message',
+    title: String(
+      contactRecord.name || contactRecord.wa_username || contactRecord.phone || 'Nova mensagem'
+    ),
+    body: previewForMessage(contentType, contentText),
+    url: inboxUrl(conversation.id),
+    tag: conversation.id,
+  })
 
   // A customer writing again re-opens the thread (issue #409). Kept as a
   // separate conditional statement rather than a `status` field on the

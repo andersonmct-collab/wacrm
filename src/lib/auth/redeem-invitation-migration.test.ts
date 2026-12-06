@@ -14,6 +14,8 @@ const tablesWithoutDomainData = new Set([
   "account_invitations",
   "member_presence",
   "pending_message_statuses",
+  // PontuAll: inscrições de push são de aparelho, não dados do negócio.
+  "push_subscriptions",
 ]);
 
 function accountScopedTables(): Set<string> {
