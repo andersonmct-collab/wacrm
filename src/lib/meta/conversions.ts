@@ -1,3 +1,6 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { decrypt } from '@/lib/whatsapp/encryption'
+
 /**
  * PontuAll: API de Conversões da Meta para conversas do WhatsApp
  * ("Conversions API for Business Messaging").
@@ -141,4 +144,98 @@ export async function sendBusinessMessagingEvent(
     accessToken,
     buildBusinessMessagingPayload(rest),
   )
+}
+
+// ------------------------------------------------------------------
+// Envio dos eventos enfileirados (migration 064 → conversion_events)
+// ------------------------------------------------------------------
+
+
+interface PendingRow {
+  id: string
+  account_id: string
+  event_name: string
+  value: number | string | null
+  currency: string | null
+  created_at: string
+  ad_referrals: { ctwa_clid: string | null } | null
+}
+
+/**
+ * Envia os eventos 'pending' para a Meta. Cada evento vai uma vez só:
+ * sucesso → 'sent'; erro → 'failed' com a mensagem (sem reenvio
+ * automático, para nunca duplicar uma venda). Sem dataset ligado ou sem
+ * ctwa_clid → 'skipped'.
+ */
+export async function processPendingConversionEvents(
+  db: SupabaseClient,
+  opts: { limit?: number; fetchImpl?: FetchLike } = {},
+): Promise<{ sent: number; failed: number; skipped: number }> {
+  const result = { sent: 0, failed: 0, skipped: 0 }
+  const { data: rows, error } = await db
+    .from('conversion_events')
+    .select('id, account_id, event_name, value, currency, created_at, ad_referrals(ctwa_clid)')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true })
+    .limit(opts.limit ?? 50)
+  if (error || !rows?.length) return result
+
+  const configs = new Map<string, { wabaId: string; datasetId: string; token: string } | null>()
+  for (const row of rows as unknown as PendingRow[]) {
+    if (!configs.has(row.account_id)) {
+      const { data: cfg } = await db
+        .from('whatsapp_config')
+        .select('waba_id, capi_dataset_id, access_token')
+        .eq('account_id', row.account_id)
+        .maybeSingle()
+      let entry: { wabaId: string; datasetId: string; token: string } | null = null
+      if (cfg?.waba_id && cfg.capi_dataset_id && cfg.access_token) {
+        try {
+          entry = { wabaId: cfg.waba_id, datasetId: cfg.capi_dataset_id, token: decrypt(cfg.access_token) }
+        } catch {
+          entry = null
+        }
+      }
+      configs.set(row.account_id, entry)
+    }
+    const cfg = configs.get(row.account_id)
+    const clid = row.ad_referrals?.ctwa_clid
+    const eventName = row.event_name as BusinessMessagingEvent
+    if (!cfg || !clid || !BUSINESS_MESSAGING_EVENTS.includes(eventName)) {
+      await db
+        .from('conversion_events')
+        .update({ status: 'skipped', error: !cfg ? 'API de Conversões não conectada' : !clid ? 'Sem ctwa_clid' : 'Evento não suportado' })
+        .eq('id', row.id)
+        .eq('status', 'pending')
+      result.skipped++
+      continue
+    }
+    try {
+      const resp = await sendBusinessMessagingEvent(
+        {
+          datasetId: cfg.datasetId,
+          accessToken: cfg.token,
+          wabaId: cfg.wabaId,
+          eventName,
+          ctwaClid: clid,
+          eventTime: new Date(row.created_at),
+          value: row.value == null ? null : Number(row.value),
+          currency: row.currency,
+        },
+        opts.fetchImpl,
+      )
+      await db
+        .from('conversion_events')
+        .update({ status: 'sent', sent_at: new Date().toISOString(), meta_response: resp, error: null })
+        .eq('id', row.id)
+      result.sent++
+    } catch (e) {
+      await db
+        .from('conversion_events')
+        .update({ status: 'failed', error: e instanceof Error ? e.message.slice(0, 1000) : String(e) })
+        .eq('id', row.id)
+      result.failed++
+    }
+  }
+  return result
 }
