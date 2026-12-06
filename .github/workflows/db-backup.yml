@@ -1,0 +1,83 @@
+name: Backup diário do banco (PontuAll)
+
+# Copia o banco do Supabase todo dia, criptografa com a senha de backup
+# e guarda como "artifact" do GitHub por 30 dias.
+#
+# O repositório é público, então a cópia SÓ sai criptografada (AES-256,
+# gpg). Sem a senha BACKUP_PASSPHRASE ninguém abre o arquivo.
+#
+# Segredos necessários (GitHub → Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL    — string de conexão "Session pooler" do Supabase,
+#                        com a senha do banco no lugar de [YOUR-PASSWORD].
+#   BACKUP_PASSPHRASE  — uma senha longa, só sua, para abrir os backups.
+#
+# Para restaurar: baixar o artifact, depois
+#   gpg -d pontuall-db-AAAA-MM-DD.tar.gz.gpg | tar xz
+# e aplicar roles.sql, schema.sql e data.sql (ver docs/backup-banco.md).
+
+on:
+  schedule:
+    - cron: '17 6 * * *'   # 03:17 em Brasília
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Copiar e criptografar o banco
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Conferir segredos
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$PASS" ]; then
+            echo "::error::Faltam os segredos SUPABASE_DB_URL e/ou BACKUP_PASSPHRASE."
+            exit 1
+          fi
+
+      - name: Instalar a CLI do Supabase
+        uses: supabase/setup-cli@v3
+        with:
+          version: 2.113.0
+
+      - name: Copiar o banco (estrutura, dados e papéis)
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p backup
+          supabase db dump --db-url "$DB_URL" -f backup/roles.sql --role-only
+          supabase db dump --db-url "$DB_URL" -f backup/schema.sql
+          supabase db dump --db-url "$DB_URL" -f backup/data.sql --use-copy --data-only
+          ls -la backup
+          test -s backup/schema.sql
+
+      - name: Criptografar
+        env:
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          NAME="pontuall-db-$(date -u +%F)"
+          tar czf "$NAME.tar.gz" -C backup .
+          gpg --batch --yes --symmetric --cipher-algo AES256 \
+              --passphrase "$PASS" -o "$NAME.tar.gz.gpg" "$NAME.tar.gz"
+          shred -u "$NAME.tar.gz" || rm -f "$NAME.tar.gz"
+          rm -rf backup
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+          ls -la "$NAME.tar.gz.gpg"
+
+      - name: Guardar por 30 dias
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}.tar.gz.gpg
+          retention-days: 30
+          if-no-files-found: error
