@@ -9,7 +9,9 @@ import { buildHandoffSummary } from './handoff'
 import { sendOwnerAlert } from './owner-alert'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
+import { extractKitMarkers, kitImageUrl } from './kit-images'
 import {
+  engineSendMedia,
   engineSendText,
   loadAccountMetaCredentials,
 } from '@/lib/flows/meta-send'
@@ -199,7 +201,7 @@ export async function dispatchInboundToAiReply(
       knowledge,
     })
 
-    const { text, handoff, usage } = await generateReply({
+    const { text: rawText, handoff, usage } = await generateReply({
       config,
       systemPrompt,
       messages,
@@ -219,7 +221,10 @@ export async function dispatchInboundToAiReply(
       usage,
     })
 
-    if (handoff || !text) {
+    // PontuAll: marcadores [[KIT:600]] viram cartões de kit (imagens).
+    const { text, kits } = extractKitMarkers(rawText ?? '')
+
+    if (handoff || (!text && kits.length === 0)) {
       // The model can't (or shouldn't) answer — stop auto-replying on
       // this thread and hand it to a human. We (a) pause the bot here
       // (sticky until re-enabled), (b) route the conversation to the
@@ -309,14 +314,31 @@ export async function dispatchInboundToAiReply(
     }
     if (claimed !== true) return
 
-    await engineSendText({
-      accountId,
-      userId: configOwnerUserId,
-      conversationId,
-      contactId,
-      text,
-      aiGenerated: true,
-    })
+    if (text) {
+      await engineSendText({
+        accountId,
+        userId: configOwnerUserId,
+        conversationId,
+        contactId,
+        text,
+        aiGenerated: true,
+      })
+    }
+    for (const size of kits) {
+      try {
+        await engineSendMedia({
+          accountId,
+          userId: configOwnerUserId,
+          conversationId,
+          contactId,
+          kind: 'image',
+          link: kitImageUrl(size),
+          aiGenerated: true,
+        })
+      } catch (err) {
+        console.warn(`[ai auto-reply] kit image ${size} failed (continuing):`, err)
+      }
+    }
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }
