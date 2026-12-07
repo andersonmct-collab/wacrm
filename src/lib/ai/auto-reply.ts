@@ -124,11 +124,11 @@ export async function dispatchInboundToAiReply(
         .eq('id', conversationId)
       resumeNote =
         '\n\nSITUAÇÃO DESTA CONVERSA (importante)\n' +
-        'Antes, você passou uma dúvida deste cliente para o Anderson, e ele ainda não respondeu. ' +
+        'Antes, você passou uma dúvida deste cliente para o Anderson (para o cliente: "nosso especialista"), e ele ainda não respondeu. ' +
         `Resumo da passagem: ${conv.ai_handoff_summary}\n` +
         '- Se a nova mensagem for uma dúvida que você consegue responder (preço, financiamento, prazos, etapas, garantias, marcas, como funciona), responda normalmente.\n' +
-        '- Se fizer sentido, diga numa frase curta que, sobre a dúvida anterior, você já chamou o Anderson de novo e ele responde assim que estiver disponível.\n' +
-        '- Se o cliente só estiver cobrando a resposta do Anderson, peça desculpa pela demora, diga que já chamou ele de novo e termine com [[HANDOFF]].'
+        '- Se fizer sentido, diga numa frase curta que, sobre a dúvida anterior, você já chamou nosso especialista de novo e ele responde assim que estiver disponível.\n' +
+        '- Se o cliente só estiver cobrando a resposta do especialista, peça desculpa pela demora, diga que já chamou ele de novo e termine com [[HANDOFF]].'
       // Avisa o dono de novo: o cliente voltou a escrever enquanto esperava.
       void sendOwnerAlert(db, {
         accountId,
@@ -256,7 +256,7 @@ export async function dispatchInboundToAiReply(
       // default message so the customer is never left in silence.
       const handoffText =
         text ||
-        'Boa pergunta! Vou pedir pro Anderson, nosso responsável técnico, te responder isso certinho. Ele te chama por aqui em instantes. 😉'
+        'Boa pergunta! Vou pedir pro nosso especialista te responder isso certinho. Ele te chama por aqui em instantes. 😉'
       if (
         !(inboundMessageId && (await hasNewerInbound(db, conversationId, inboundMessageId)))
       ) {

@@ -318,7 +318,7 @@ describe('dispatchInboundToAiReply — handoff', () => {
     await dispatchInboundToAiReply(ARGS)
     // PontuAll: the customer is never left in silence on a handoff.
     expect(h.engineSendText).toHaveBeenCalledTimes(1)
-    expect(h.engineSendText.mock.calls[0][0].text).toContain('Anderson')
+    expect(h.engineSendText.mock.calls[0][0].text).toContain('especialista')
     expect(h.state.rpcCalls).toHaveLength(0)
     expect(h.state.updatePayload).toMatchObject({ ai_autoreply_disabled: true })
     expect(h.state.updatePayload?.ai_handoff_summary).toContain(
