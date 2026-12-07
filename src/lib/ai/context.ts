@@ -49,7 +49,9 @@ export async function buildConversationContext(
     .from('messages')
     .select('id, sender_type, content_type, content_text, media_url, media_type')
     .eq('conversation_id', conversationId)
-    .in('content_type', ['text', 'image', 'document', 'audio', 'video'])
+    // PontuAll: modelos (retomada) e respostas de botão entram no histórico
+    // para a IA saber o que foi mandado e o que o cliente tocou.
+    .in('content_type', ['text', 'image', 'document', 'audio', 'video', 'template', 'interactive'])
     .order('created_at', { ascending: false })
     .limit(limit)
 

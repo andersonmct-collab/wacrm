@@ -969,7 +969,9 @@ async function processMessage(
   )
   if (
     !contentConsumed &&
-    !interactiveReplyId &&
+    // PontuAll: toque num botão de resposta rápida de MODELO (ex.: "Quero
+    // a simulação" da retomada) também vai para a IA responder.
+    (!interactiveReplyId || message.type === 'button') &&
     (inboundText.trim() || isCustomerMedia)
   ) {
     await dispatchInboundToAiReply({
