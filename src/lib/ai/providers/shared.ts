@@ -139,10 +139,23 @@ export function toOpenAiMessage(m: ChatMessage): {
     role: m.role,
     content: [
       { type: 'text', text: m.content },
-      ...files.map((f) => ({
-        type: 'image_url',
-        image_url: { url: `data:${f.mimeType};base64,${f.data}` },
-      })),
+      ...files.map((f) =>
+        // PontuAll: PDF vai como "file" (formato da OpenAI, aceito pelo
+        // OpenRouter/Claude). Mandado como image_url, o OpenRouter recusa
+        // e a IA respondia "o arquivo não abriu".
+        f.mimeType === 'application/pdf'
+          ? {
+              type: 'file',
+              file: {
+                filename: 'documento.pdf',
+                file_data: `data:application/pdf;base64,${f.data}`,
+              },
+            }
+          : {
+              type: 'image_url',
+              image_url: { url: `data:${f.mimeType};base64,${f.data}` },
+            },
+      ),
     ],
   }
 }
