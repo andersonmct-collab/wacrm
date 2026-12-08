@@ -18,10 +18,12 @@ import { engineSendText } from '@/lib/flows/meta-send'
 //   follow-up 1: AI_FOLLOWUP_1_HOURS after the bot's last message (default 3)
 //   follow-up 2: AI_FOLLOWUP_2_HOURS after follow-up 1 (default 17)
 //
-// No schema change: the stage is derived from how many bot messages
-// sit after the customer's last message. Conversations a human owns
-// (assigned agent, bot paused, or an agent message after the customer)
-// are never touched. The model may answer [[SKIP]] when there is
+// No schema change: the stage is derived from the messages after the
+// customer's last one. The "reply" can come from the bot OR from a
+// person on the team (e.g. Anderson pasting a quote by hand); only
+// conversations a human formally owns (assigned agent or bot paused)
+// are left alone. Follow-ups only go out between 8h and 20h
+// (America/Sao_Paulo); one that falls due at night waits for 8h. The model may answer [[SKIP]] when there is
 // nothing pending (the customer closed the conversation politely).
 // ============================================================
 
@@ -50,17 +52,54 @@ const SKIP_RULE =
   `Se a conversa já terminou naturalmente (o cliente agradeceu e encerrou, disse que não tem interesse, ou não há nada pendente), ` +
   `responda exatamente ${SKIP} e nada mais.`
 
-interface Msg {
+export interface Msg {
   id: string
   sender_type: 'customer' | 'agent' | 'bot'
   ai_generated: boolean | null
   created_at: string
 }
 
+/** PontuAll: acompanhamento só entre 8h e 20h (horário de Brasília). */
+export function isFollowUpHours(now: Date): boolean {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Sao_Paulo',
+      hour: 'numeric',
+      hourCycle: 'h23',
+    }).format(now),
+  )
+  return hour >= 8 && hour < 20
+}
+
+// A follow-up is an AI message sent at least this long after the message
+// before it. The bot's immediate reply (and kit images) come within
+// seconds of the customer, and a person's manual reply is not AI.
+const FOLLOWUP_GAP_MS = 60 * 60 * 1000
+
+/**
+ * Given the messages after the customer's last one (newest first),
+ * returns which follow-up is next: 1, 2, or null (none left / nothing
+ * to follow up).
+ */
+export function nextFollowUpStage(after: Msg[], customerAt: number): 1 | 2 | null {
+  if (after.length === 0) return null
+  const chrono = [...after].reverse()
+  let followUps = 0
+  let prevAt = customerAt
+  for (const m of chrono) {
+    const at = new Date(m.created_at).getTime()
+    if (m.sender_type === 'bot' && m.ai_generated && at - prevAt >= FOLLOWUP_GAP_MS) followUps++
+    prevAt = at
+  }
+  if (followUps >= 2) return null
+  return (followUps + 1) as 1 | 2
+}
+
 export async function runAiFollowUps(now: Date = new Date()): Promise<{
   checked: number
   sent: number
 }> {
+  if (!isFollowUpHours(now)) return { checked: 0, sent: 0 }
   const db = supabaseAdmin()
   const h1 = hours('AI_FOLLOWUP_1_HOURS', 3) * 3_600_000
   const h2 = hours('AI_FOLLOWUP_2_HOURS', 17) * 3_600_000
@@ -116,17 +155,16 @@ export async function runAiFollowUps(now: Date = new Date()): Promise<{
         const lastCustomer = msgs.findIndex((m) => m.sender_type === 'customer')
         if (lastCustomer <= 0) continue // customer spoke last, or no customer message
         const after = msgs.slice(0, lastCustomer)
-        // A human stepped in → leave it alone.
-        if (after.some((m) => m.sender_type !== 'bot' || !m.ai_generated)) continue
-
         const customerAt = new Date(msgs[lastCustomer].created_at).getTime()
         if (now.getTime() - customerAt > WINDOW_MS) continue // outside 24h window
 
-        const stage = after.length // 1 = only our reply so far, 2 = one follow-up sent
-        if (stage > 2) continue
-        const lastBotAt = new Date(after[0].created_at).getTime()
+        // The reply may be the bot's or a person's (not assigned, bot
+        // not paused — filtered above): either way, follow up.
+        const stage = nextFollowUpStage(after, customerAt)
+        if (stage === null) continue
+        const lastOutboundAt = new Date(after[0].created_at).getTime()
         const due = stage === 1 ? h1 : h2
-        if (now.getTime() - lastBotAt < due) continue
+        if (now.getTime() - lastOutboundAt < due) continue
 
         const messages = await buildConversationContext(db, conv.id)
         if (messages.length === 0) continue
