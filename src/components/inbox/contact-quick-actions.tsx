@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -79,6 +80,7 @@ export function ContactQuickActionsMenu({
         {children}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-56 border-border bg-popover">
+        <DropdownMenuGroup>
         <DropdownMenuLabel className="truncate text-xs text-muted-foreground">
           {contact.name || contactHandle(contact)}
         </DropdownMenuLabel>
@@ -94,6 +96,7 @@ export function ContactQuickActionsMenu({
           <Phone className="h-4 w-4" />
           {t("call")}
         </DropdownMenuItem>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator className="bg-border" />
         <DropdownMenuItem onClick={handleCopy} className="text-sm">
           <Copy className="h-4 w-4" />
