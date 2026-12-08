@@ -20,9 +20,9 @@ import { engineSendText } from '@/lib/flows/meta-send'
 //
 // No schema change: the stage is derived from the messages after the
 // customer's last one. The "reply" can come from the bot OR from a
-// person on the team (e.g. Anderson pasting a quote by hand); only
-// conversations a human formally owns (assigned agent or bot paused)
-// are left alone. Follow-ups only go out between 8h and 20h
+// person on the team (e.g. Anderson pasting a quote by hand). An
+// assigned agent is just the person responsible; only a paused bot
+// (ai_autoreply_disabled) leaves the conversation alone. Follow-ups only go out between 8h and 20h
 // (America/Sao_Paulo); one that falls due at night waits for 8h. The model may answer [[SKIP]] when there is
 // nothing pending (the customer closed the conversation politely).
 // ============================================================
@@ -133,7 +133,6 @@ export async function runAiFollowUps(now: Date = new Date()): Promise<{
         .select('id, contact_id, assigned_agent_id, ai_autoreply_disabled, status')
         .eq('account_id', accountId)
         .neq('status', 'closed')
-        .is('assigned_agent_id', null)
         .eq('ai_autoreply_disabled', false)
         .gte('last_message_at', since)
         .lte('last_message_at', until)

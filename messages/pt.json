@@ -527,10 +527,15 @@
     },
     "aiBanner": {
       "pausedTitle": "O assistente de IA está pausado aqui",
-      "activeText": "O assistente de IA está respondendo automaticamente",
-      "takeOver": "Assumir",
+      "activeText": "IA atendendo esta conversa",
+      "takeOver": "Pausar IA",
+      "beResponsible": "Ser responsável",
+      "responsible": "Responsável: {name}",
+      "noResponsible": "Sem responsável",
+      "someone": "alguém da equipe",
+      "nowResponsible": "Agora você é o responsável. A IA continua atendendo.",
       "resume": "Retomar IA",
-      "tookOver": "Você assumiu esta conversa.",
+      "tookOver": "IA pausada nesta conversa. Agora é com você.",
       "resumed": "IA retomada.",
       "updateError": "Não foi possível atualizar o assistente de IA.",
       "networkError": "Não foi possível conectar ao servidor."

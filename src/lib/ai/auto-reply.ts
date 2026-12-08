@@ -91,7 +91,9 @@ export async function dispatchInboundToAiReply(
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
-    if (conv.assigned_agent_id) return // a human owns this thread
+    // PontuAll: o responsável atribuído (assigned_agent_id) é só quem
+    // acompanha a conversa; a IA continua atendendo. Só a pausa
+    // (ai_autoreply_disabled, botão "Pausar IA") faz a IA parar.
 
     // PontuAll: volta automática depois de uma passagem para humano.
     // Só vale para pausas feitas pela própria IA (têm ai_handoff_summary);

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Sparkles, Hand, Undo2, Loader2 } from "lucide-react";
+import { Sparkles, Hand, Undo2, Loader2, UserCheck } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -14,9 +15,11 @@ interface AiThreadBannerProps {
   disabled: boolean;
   /** `conversations.ai_handoff_summary` — note the bot left on handoff. */
   handoffSummary?: string | null;
-  /** Current assignee; when a human owns the thread the bot won't run,
-   *  so the "AI active" banner is suppressed. */
+  /** Current assignee — PontuAll: just the person responsible; the bot
+   *  keeps replying while someone is assigned. */
   assignedAgentId?: string | null;
+  /** Display name of the assignee, shown as "Responsável: …". */
+  assigneeName?: string | null;
   /** The acting agent — "Take over" assigns the thread to them. */
   currentUserId?: string | null;
   /** Called after a successful toggle so the parent can patch its local
@@ -41,6 +44,7 @@ export function AiThreadBanner({
   disabled,
   handoffSummary,
   assignedAgentId,
+  assigneeName,
   currentUserId,
   onChange,
 }: AiThreadBannerProps) {
@@ -71,7 +75,8 @@ export function AiThreadBanner({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           // "Take over" also assigns the thread to the acting agent.
-          body: JSON.stringify({ paused, assign_to_me: paused }),
+          // Pausar a IA atribui a quem clicou só se ainda não há responsável.
+          body: JSON.stringify({ paused, assign_to_me: paused && !assignedAgentId }),
         });
         if (!res.ok) {
           const j = await res.json().catch(() => ({}));
@@ -84,11 +89,9 @@ export function AiThreadBanner({
           // Take over assigns to the acting agent; resume releases only
           // the caller's own assignment. The realtime UPDATE reconciles
           // the exact value either way.
-          ...(paused
-            ? currentUserId
-              ? { assigned_agent_id: currentUserId }
-              : {}
-            : { assigned_agent_id: null }),
+          ...(paused && !assignedAgentId && currentUserId
+            ? { assigned_agent_id: currentUserId }
+            : {}),
         });
         toast.success(paused ? t("tookOver") : t("resumed"));
       } catch {
@@ -97,8 +100,32 @@ export function AiThreadBanner({
         setBusy(false);
       }
     },
-    [conversationId, currentUserId, onChange, t],
+    [assignedAgentId, conversationId, currentUserId, onChange, t],
   );
+
+  // PontuAll: "Ser responsável" só atribui a conversa a quem clicou;
+  // a IA continua atendendo.
+  const assignMe = useCallback(async () => {
+    if (!currentUserId) return;
+    setBusy(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("conversations")
+        .update({ assigned_agent_id: currentUserId })
+        .eq("id", conversationId);
+      if (error) {
+        toast.error(t("updateError"));
+        return;
+      }
+      onChange?.({ ai_autoreply_disabled: paused, assigned_agent_id: currentUserId });
+      toast.success(t("nowResponsible"));
+    } catch {
+      toast.error(t("networkError"));
+    } finally {
+      setBusy(false);
+    }
+  }, [conversationId, currentUserId, onChange, paused, t]);
 
   // Account has no auto-reply → nothing to show. (Still loading → nothing.)
   if (!autoReplyOn) return null;
@@ -122,18 +149,26 @@ export function AiThreadBanner({
     );
   }
 
-  // Active, but a human already owns it → the bot won't fire; no banner.
-  if (assignedAgentId) return null;
-
-  // Active on this thread.
+  // Active on this thread (with or without a responsible person).
+  const isMine = !!assignedAgentId && assignedAgentId === currentUserId;
   return (
     <Banner tone="primary">
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">
-        <Sparkles className="h-3.5 w-3.5 flex-shrink-0 text-primary" />
-        <span className="truncate font-medium text-foreground">
-          {t("activeText")}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
+          <Sparkles className="h-3.5 w-3.5 flex-shrink-0 text-primary" />
+          <span className="truncate">{t("activeText")}</span>
+        </span>
+        <span className="truncate pl-5 text-muted-foreground">
+          {assignedAgentId
+            ? t("responsible", { name: assigneeName || t("someone") })
+            : t("noResponsible")}
         </span>
       </div>
+      {!isMine && currentUserId && (
+        <BannerButton onClick={assignMe} busy={busy} icon={UserCheck}>
+          {t("beResponsible")}
+        </BannerButton>
+      )}
       <BannerButton onClick={() => toggle(true)} busy={busy} icon={Hand}>
         {t("takeOver")}
       </BannerButton>

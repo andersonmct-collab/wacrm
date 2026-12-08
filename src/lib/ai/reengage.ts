@@ -128,7 +128,6 @@ export async function runReengagement(now: Date = new Date()): Promise<{
         .select('id, contact_id')
         .eq('account_id', accountId)
         .neq('status', 'closed')
-        .is('assigned_agent_id', null)
         .eq('ai_autoreply_disabled', false)
         .gte('last_message_at', new Date(now.getTime() - 45 * DAY).toISOString())
         .lte('last_message_at', new Date(now.getTime() - 7 * DAY).toISOString())
