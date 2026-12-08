@@ -539,6 +539,19 @@
       "resumed": "AI resumed.",
       "updateError": "Couldn’t update the AI assistant.",
       "networkError": "Couldn’t reach the server."
+    },
+    "contactActions": {
+      "open": "Contact actions",
+      "save": "Save to phone contacts",
+      "saveShort": "Save contact",
+      "openWhatsapp": "Open in my WhatsApp",
+      "openWhatsappShort": "My WhatsApp",
+      "call": "Call",
+      "copy": "Copy number",
+      "copied": "Number copied",
+      "copyFailed": "Could not copy",
+      "saveFailed": "Could not save the contact",
+      "vcardNote": "CRM lead"
     }
   },
   "Contacts": {

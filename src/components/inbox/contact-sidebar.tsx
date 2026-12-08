@@ -17,7 +17,14 @@ import {
   StickyNote,
   Plus,
   X,
+  UserPlus,
+  MessageCircle,
 } from "lucide-react";
+import {
+  contactPhoneDigits,
+  saveContactToDevice,
+  whatsappLink,
+} from "@/lib/contacts/quick-actions";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +51,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const dateLocale = getDateLocale(useLocale());
   const tThread = useTranslations("Inbox.messageThread");
+  const tActions = useTranslations("Inbox.contactActions");
 
   const { accountId, accountRole } = useAuth();
   const canManageContactTags = accountRole ? canSendMessages(accountRole) : false;
@@ -214,6 +222,36 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
                 <Copy className="h-3 w-3 text-muted-foreground" />
               )}
             </button>
+
+            {contactPhoneDigits(contact) && (
+              <div className="grid grid-cols-2 gap-2 px-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => {
+                    saveContactToDevice(contact, tActions("vcardNote")).catch(() =>
+                      toast.error(tActions("saveFailed")),
+                    );
+                  }}
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  {tActions("saveShort")}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs"
+                  onClick={() => {
+                    const url = whatsappLink(contact);
+                    if (url) window.open(url, "_blank", "noopener,noreferrer");
+                  }}
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  {tActions("openWhatsappShort")}
+                </Button>
+              </div>
+            )}
 
             {contact.email && (
               <div className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground">

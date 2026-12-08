@@ -539,6 +539,19 @@
       "resumed": "IA reanudada.",
       "updateError": "No se pudo actualizar el asistente de IA.",
       "networkError": "No se pudo conectar con el servidor."
+    },
+    "contactActions": {
+      "open": "Acciones del contacto",
+      "save": "Guardar en los contactos del móvil",
+      "saveShort": "Guardar contacto",
+      "openWhatsapp": "Abrir en mi WhatsApp",
+      "openWhatsappShort": "Mi WhatsApp",
+      "call": "Llamar",
+      "copy": "Copiar número",
+      "copied": "Número copiado",
+      "copyFailed": "No se pudo copiar",
+      "saveFailed": "No se pudo guardar el contacto",
+      "vcardNote": "Lead del CRM"
     }
   },
   "Contacts": {

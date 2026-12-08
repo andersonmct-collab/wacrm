@@ -539,6 +539,19 @@
       "resumed": "IA retomada.",
       "updateError": "Não foi possível atualizar o assistente de IA.",
       "networkError": "Não foi possível conectar ao servidor."
+    },
+    "contactActions": {
+      "open": "Ações do contato",
+      "save": "Salvar nos contatos do celular",
+      "saveShort": "Salvar contato",
+      "openWhatsapp": "Abrir no meu WhatsApp",
+      "openWhatsappShort": "Meu WhatsApp",
+      "call": "Ligar",
+      "copy": "Copiar número",
+      "copied": "Número copiado",
+      "copyFailed": "Não foi possível copiar",
+      "saveFailed": "Não foi possível salvar o contato",
+      "vcardNote": "Lead do CRM PontuAll"
     }
   },
   "Contacts": {
