@@ -39,8 +39,8 @@ const metadata: Metadata = {
     follow: false,
   },
   icons: {
-    icon: [{ url: "/icon-192.png", type: "image/png" }],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+    icon: [{ url: "/icon-192-v2.png", type: "image/png" }],
+    apple: [{ url: "/apple-touch-icon-v2.png", sizes: "180x180" }],
   },
   // PontuAll: app instalável (manifest em src/app/manifest.ts).
   applicationName: "PontuAll CRM",

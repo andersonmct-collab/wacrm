@@ -105,7 +105,7 @@ export function useBrowserNotifications(): void {
           // One alert per conversation: a second message from the same
           // customer replaces the first instead of stacking.
           tag: msg.conversation_id,
-          icon: "/icon-192.png",
+          icon: "/icon-192-v2.png",
         });
         notification.onclick = () => {
           window.focus();

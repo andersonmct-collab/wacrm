@@ -27,7 +27,7 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'PontuAll CRM'
   const options = {
     body: data.body || '',
-    icon: '/icon-192.png',
+    icon: '/icon-192-v2.png',
     badge: '/badge-96.png',
     // Uma notificação por conversa: mensagens seguidas do mesmo cliente
     // substituem a anterior em vez de empilhar.
