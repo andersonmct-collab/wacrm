@@ -523,7 +523,15 @@
       "removeTag": "Remover {tag}",
       "tagUpdateFailed": "Não foi possível atualizar as tags do contato.",
       "noDeals": "Sem negócios",
-      "addNotePlaceholder": "Adicionar uma nota..."
+      "addNotePlaceholder": "Adicionar uma nota...",
+      "newDeal": "Novo negócio",
+      "editDeal": "Editar negócio",
+      "stage": "Etapa",
+      "dealMoved": "Movido para {stage}",
+      "dealUpdateFailed": "Não foi possível mover o negócio.",
+      "noPipeline": "Crie um pipeline primeiro.",
+      "won": "ganho",
+      "lost": "perdido"
     },
     "aiBanner": {
       "pausedTitle": "O assistente de IA está pausado aqui",

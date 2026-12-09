@@ -523,7 +523,15 @@
       "removeTag": "Remove {tag}",
       "tagUpdateFailed": "Could not update contact tags.",
       "noDeals": "No deals",
-      "addNotePlaceholder": "Add a note..."
+      "addNotePlaceholder": "Add a note...",
+      "newDeal": "New deal",
+      "editDeal": "Edit deal",
+      "stage": "Stage",
+      "dealMoved": "Moved to {stage}",
+      "dealUpdateFailed": "Could not move the deal.",
+      "noPipeline": "Create a pipeline first.",
+      "won": "won",
+      "lost": "lost"
     },
     "aiBanner": {
       "pausedTitle": "AI assistant is paused here",

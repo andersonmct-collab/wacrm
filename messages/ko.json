@@ -523,7 +523,15 @@
       "removeTag": "{tag} 태그 제거",
       "tagUpdateFailed": "연락처 태그를 업데이트하지 못했습니다.",
       "noDeals": "딜 없음",
-      "addNotePlaceholder": "메모 추가..."
+      "addNotePlaceholder": "메모 추가...",
+      "newDeal": "새 거래",
+      "editDeal": "거래 편집",
+      "stage": "단계",
+      "dealMoved": "{stage}(으)로 이동됨",
+      "dealUpdateFailed": "거래를 이동할 수 없습니다.",
+      "noPipeline": "먼저 파이프라인을 만드세요.",
+      "won": "성사",
+      "lost": "실패"
     },
     "aiBanner": {
       "pausedTitle": "이 대화에서 AI 어시스턴트가 일시 중지됨",
