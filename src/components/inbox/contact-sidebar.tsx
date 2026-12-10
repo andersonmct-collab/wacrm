@@ -45,9 +45,11 @@ import { ContactDealsSection } from "./contact-deals-section";
 
 interface ContactSidebarProps {
   contact: Contact | null;
+  /** PontuAll: dentro da gaveta do celular — ocupa a largura toda. */
+  embedded?: boolean;
 }
 
-export function ContactSidebar({ contact }: ContactSidebarProps) {
+export function ContactSidebar({ contact, embedded = false }: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const dateLocale = getDateLocale(useLocale());
   const tThread = useTranslations("Inbox.messageThread");
@@ -181,7 +183,12 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
   const initials = displayName.charAt(0).toUpperCase();
 
   return (
-    <div className="flex h-full w-70 flex-col border-l border-border bg-card">
+    <div
+      className={cn(
+        "flex h-full flex-col bg-card",
+        embedded ? "w-full" : "w-70 border-l border-border",
+      )}
+    >
       <ScrollArea className="flex-1">
         <div className="p-4">
           {/* Contact Info */}

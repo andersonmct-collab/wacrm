@@ -15,6 +15,7 @@ import { ConversationList } from "@/components/inbox/conversation-list";
 import { parseInboxFilter } from "@/lib/inbox/inbox-filters";
 import { MessageThread } from "@/components/inbox/message-thread";
 import { ContactSidebar } from "@/components/inbox/contact-sidebar";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -108,7 +109,16 @@ function InboxPageInner() {
     return () => mq.removeEventListener?.("change", apply);
   }, []);
 
+  // PontuAll: no celular o painel do contato abre numa gaveta lateral.
+  const [mobileContactOpen, setMobileContactOpen] = useState(false);
+  const closeMobileContact = useCallback(() => setMobileContactOpen(false), []);
+  const requestCloseMobileContact = useBackCloses(mobileContactOpen, closeMobileContact);
+
   const handleToggleContactPanel = useCallback(() => {
+    if (!panelFits) {
+      setMobileContactOpen((v) => !v);
+      return;
+    }
     setContactPanelOpen((prev) => {
       const next = !prev;
       try {
@@ -118,7 +128,7 @@ function InboxPageInner() {
       }
       return next;
     });
-  }, []);
+  }, [panelFits]);
 
   // Fire the deep-link auto-select exactly once per URL — subsequent
   // list refreshes (realtime, manual refetch) must not snap the user
@@ -658,7 +668,7 @@ function InboxPageInner() {
             onBack={requestCloseConversation}
             resyncToken={resyncToken}
             onRefresh={handleManualRefresh}
-            contactPanelOpen={contactPanelOpen}
+            contactPanelOpen={panelFits ? contactPanelOpen : mobileContactOpen}
             onToggleContactPanel={handleToggleContactPanel}
           />
         </div>
@@ -671,6 +681,23 @@ function InboxPageInner() {
           <div className="hidden lg:block">
             <ContactSidebar contact={activeContact} />
           </div>
+        )}
+
+        {/* PontuAll: painel do contato no celular, numa gaveta. */}
+        {!panelFits && (
+          <Sheet
+            open={mobileContactOpen}
+            onOpenChange={(open) => {
+              if (!open) requestCloseMobileContact();
+            }}
+          >
+            <SheetContent side="right" className="w-[88vw] max-w-sm gap-0 p-0">
+              <SheetTitle className="sr-only">
+                {activeContact?.name ?? activeContact?.phone ?? ""}
+              </SheetTitle>
+              <ContactSidebar contact={activeContact} embedded />
+            </SheetContent>
+          </Sheet>
         )}
       </div>
     </div>
