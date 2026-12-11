@@ -38,14 +38,17 @@ function hours(envName: string, fallback: number): number {
 
 const STAGE_INSTRUCTIONS: Record<number, string> = {
   1:
-    'ACOMPANHAMENTO 1: o cliente não respondeu à sua última mensagem. Escreva UMA mensagem curta (1 a 3 linhas), leve e simpática, ' +
-    'retomando o assunto da conversa: se você mandou uma estimativa, pergunte o que achou e se os valores fazem sentido pra ele; ' +
-    'se você tinha feito uma pergunta, retome de forma natural. Pergunte se ficou alguma dúvida. Não repita o orçamento inteiro e não pressione.',
+    'ACOMPANHAMENTO 1: o cliente não respondeu à sua última mensagem. Escreva UMA mensagem curta (1 a 3 linhas), leve e simpática. ' +
+    'NÃO repita o pedido de foto ou do valor da conta: ofereça algo novo. ' +
+    'Se ainda não houve estimativa (o cliente não disse o valor da conta), dê o exemplo mais comum da região: ' +
+    '"Pra uma conta de uns R$ 500, a energia solar fica a partir de R$ 390/mês*. É parecido com a tua? Se quiser, responde só o valor aproximado 😉" ' +
+    'e termine com "*Sujeito à aprovação de crédito." ' +
+    'Se você já mandou uma estimativa, pergunte o que achou e se os valores fazem sentido pra ele. Não repita o orçamento inteiro e não pressione.',
   2:
-    'ACOMPANHAMENTO 2 (último): o cliente ainda não respondeu. Escreva UMA mensagem curta (2 a 3 linhas) que instigue o próximo passo: ' +
-    'se houve estimativa, lembre um benefício concreto dela (economia ou retorno do investimento) e pergunte se ele quer seguir — ' +
-    'por exemplo marcar a visita técnica, que é gratuita para quem tem interesse — ou se prefere tirar alguma dúvida antes. ' +
-    'Diga que fica à disposição. Simpático, sem pressão.',
+    'ACOMPANHAMENTO 2 (último): o cliente ainda não respondeu. Escreva UMA mensagem curta (2 a 3 linhas) oferecendo contato humano: ' +
+    'diga que, se preferir, nosso especialista pode ligar rapidinho e tirar as dúvidas, sem compromisso, e pergunte qual o melhor horário. ' +
+    'Se houve estimativa, pode lembrar em meia frase um benefício concreto dela. Diga que fica à disposição. Simpático, sem pressão. ' +
+    'Não use [[HANDOFF]] nesta mensagem.',
 }
 
 const SKIP_RULE =
