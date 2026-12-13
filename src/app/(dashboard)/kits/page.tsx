@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Package, Plus, Trash2 } from "lucide-react";
+import { Archive, Package, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -59,6 +59,7 @@ export default function KitsPage() {
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<SolarKit | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
 
   const load = useCallback(async () => {
     if (!accountId) return;
@@ -81,17 +82,6 @@ export default function KitsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial
     void load();
   }, [load, canEdit]);
-
-  async function handleDelete(kit: SolarKit) {
-    if (!window.confirm(t("confirmDelete", { name: kit.name }))) return;
-    const { error } = await supabase.from("solar_kits").delete().eq("id", kit.id);
-    if (error) {
-      toast.error(t("deleteError"));
-      return;
-    }
-    toast.success(t("deleted"));
-    void load();
-  }
 
   if (profileLoading) return null;
 
@@ -125,14 +115,14 @@ export default function KitsPage() {
         </Button>
       </div>
 
-      {!loading && kits.length === 0 && (
+      {!loading && kits.filter((k) => !k.archived_at).length === 0 && !showArchived && (
         <p className="mt-6 rounded-lg border border-border bg-card py-8 text-center text-sm text-muted-foreground">
           {t("empty")}
         </p>
       )}
 
       <div className="mt-6 grid grid-cols-2 gap-3">
-        {kits.map((kit) => {
+        {kits.filter((k) => (showArchived ? k.archived_at : !k.archived_at)).map((kit) => {
           const c = computeKitCosts(kit);
           const panels =
             kit.module_count != null && kit.module_watts != null
@@ -160,7 +150,7 @@ export default function KitsPage() {
                 kit.active ? "" : "opacity-70"
               }`}
             >
-              <div className="flex items-start justify-between gap-1">
+              <div>
                 <div className="min-w-0">
                   <div className="flex items-baseline gap-1">
                     <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
@@ -168,24 +158,16 @@ export default function KitsPage() {
                     </span>
                     <span className="text-muted-foreground">{t("cardGeneration")}</span>
                   </div>
-                  {!kit.active && (
+                  {kit.archived_at ? (
+                    <Badge variant="secondary" className="mt-1">
+                      {t("archivedBadge")}
+                    </Badge>
+                  ) : !kit.active ? (
                     <Badge variant="secondary" className="mt-1">
                       {t("inactive")}
                     </Badge>
-                  )}
+                  ) : null}
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="-mr-2 -mt-2 h-8 w-8 shrink-0 text-muted-foreground"
-                  aria-label={t("delete")}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void handleDelete(kit);
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
               </div>
 
               <div className="mt-3 space-y-1">
@@ -215,6 +197,14 @@ export default function KitsPage() {
         })}
       </div>
       <p className="mt-3 text-xs text-muted-foreground">{t("footnote")}</p>
+      {(showArchived || kits.some((k) => k.archived_at)) && (
+        <Button variant="ghost" size="sm" className="mt-2 text-muted-foreground" onClick={() => setShowArchived((v) => !v)}>
+          <Archive className="mr-1 h-4 w-4" />
+          {showArchived
+            ? t("hideArchived")
+            : t("showArchived", { count: kits.filter((k) => k.archived_at).length })}
+        </Button>
+      )}
 
       <KitForm
         open={formOpen}

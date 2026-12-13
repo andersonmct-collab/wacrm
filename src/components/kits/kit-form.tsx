@@ -2,13 +2,21 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Plus, Trash2 } from "lucide-react";
+import { Archive, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Sheet,
   SheetContent,
@@ -74,6 +82,7 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
   const [active, setActive] = useState(true);
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -124,6 +133,29 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
 
   const updateItem = (idx: number, patch: Partial<ItemDraft>) =>
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
+
+  async function setArchived(archived: boolean) {
+    if (!kit) return;
+    setSaving(true);
+    const { error } = await supabase
+      .from("solar_kits")
+      .update(
+        archived
+          ? { archived_at: new Date().toISOString(), active: false }
+          : { archived_at: null },
+      )
+      .eq("id", kit.id);
+    setSaving(false);
+    setConfirmOpen(false);
+    if (error) {
+      console.error("solar_kits archive:", error.message);
+      toast.error(t("archiveError"));
+      return;
+    }
+    toast.success(archived ? t("archived") : t("restored"));
+    onOpenChange(false);
+    onSaved();
+  }
 
   async function handleSave() {
     if (!name.trim()) {
@@ -338,7 +370,24 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
             </section>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-border/50 p-4">
+          <div className="flex items-center justify-end gap-2 border-t border-border/50 p-4">
+            {kit && !kit.archived_at && (
+              <Button
+                variant="ghost"
+                className="mr-auto text-destructive hover:text-destructive"
+                onClick={() => setConfirmOpen(true)}
+                disabled={saving}
+              >
+                <Archive className="mr-1 h-4 w-4" />
+                {t("archive")}
+              </Button>
+            )}
+            {kit?.archived_at && (
+              <Button variant="ghost" className="mr-auto" onClick={() => void setArchived(false)} disabled={saving}>
+                <RotateCcw className="mr-1 h-4 w-4" />
+                {t("restore")}
+              </Button>
+            )}
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t("cancel")}
             </Button>
@@ -348,6 +397,25 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
           </div>
         </div>
       </SheetContent>
+
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="sm:max-w-md bg-popover border-border">
+          <DialogHeader>
+            <DialogTitle className="text-popover-foreground">
+              {t("archiveConfirmTitle", { name: kit?.name ?? "" })}
+            </DialogTitle>
+            <DialogDescription>{t("archiveConfirmBody")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="border-border bg-popover/50">
+            <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={saving}>
+              {t("cancel")}
+            </Button>
+            <Button variant="destructive" onClick={() => void setArchived(true)} disabled={saving}>
+              {t("archiveConfirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Sheet>
   );
 }

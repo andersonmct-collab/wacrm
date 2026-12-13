@@ -3040,7 +3040,10 @@
       "cardPrice": "Venta",
       "cardCost": "Costo",
       "cardMargin": "Margen",
-      "cardInstallment": "60x de"
+      "cardInstallment": "60x de",
+      "showArchived": "Ver eliminados ({count})",
+      "hideArchived": "Volver a los kits",
+      "archivedBadge": "Eliminado"
     },
     "form": {
       "newTitle": "Nuevo kit",
@@ -3089,7 +3092,15 @@
       "nameRequired": "Ponle un nombre al kit",
       "inverterKw": "Potencia del inversor (kW)",
       "moduleCount": "Cant. de paneles",
-      "moduleWatts": "Panel (W)"
+      "moduleWatts": "Panel (W)",
+      "archive": "Eliminar",
+      "archiveConfirmTitle": "¿Eliminar el kit {name}?",
+      "archiveConfirmBody": "Sale de la lista, pero queda guardado para consulta y para presupuestos o ventas que ya lo usaron. Se puede restaurar después en Ver eliminados.",
+      "archiveConfirm": "Sí, eliminar",
+      "archived": "Kit quitado de la lista",
+      "restore": "Restaurar",
+      "restored": "Kit restaurado",
+      "archiveError": "No se pudo cambiar el kit"
     }
   }
 }

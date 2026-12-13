@@ -3040,7 +3040,10 @@
       "cardPrice": "Price",
       "cardCost": "Cost",
       "cardMargin": "Margin",
-      "cardInstallment": "60x of"
+      "cardInstallment": "60x of",
+      "showArchived": "Show deleted ({count})",
+      "hideArchived": "Back to kits",
+      "archivedBadge": "Deleted"
     },
     "form": {
       "newTitle": "New kit",
@@ -3089,7 +3092,15 @@
       "nameRequired": "Give the kit a name",
       "inverterKw": "Inverter power (kW)",
       "moduleCount": "Panel count",
-      "moduleWatts": "Panel (W)"
+      "moduleWatts": "Panel (W)",
+      "archive": "Delete",
+      "archiveConfirmTitle": "Delete kit {name}?",
+      "archiveConfirmBody": "It leaves the list but stays stored for lookup and for quotes or sales that already used it. You can restore it later under Show deleted.",
+      "archiveConfirm": "Yes, delete",
+      "archived": "Kit removed from the list",
+      "restore": "Restore",
+      "restored": "Kit restored",
+      "archiveError": "Could not update the kit"
     }
   }
 }

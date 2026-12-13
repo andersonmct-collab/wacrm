@@ -39,6 +39,7 @@ export interface SolarKit {
   sale_price: number | null;
   installment_60x: number | null;
   active: boolean;
+  archived_at: string | null;
   position: number;
   notes: string | null;
   created_at?: string;
