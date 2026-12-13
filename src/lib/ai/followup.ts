@@ -11,12 +11,14 @@ import { engineSendText } from '@/lib/flows/meta-send'
 //
 // Run on a schedule (see /api/ai/followups). For every open
 // conversation where the bot spoke last and the customer went quiet,
-// send up to two short follow-ups, always inside WhatsApp's 24h
+// send up to four short follow-ups, always inside WhatsApp's 24h
 // customer-service window (free-form messages are not allowed after
 // it; that would need an approved template).
 //
-//   follow-up 1: AI_FOLLOWUP_1_HOURS after the bot's last message (default 3)
-//   follow-up 2: AI_FOLLOWUP_2_HOURS after follow-up 1 (default 17)
+//   follow-up 1: AI_FOLLOWUP_1_HOURS after the bot's last message (default 1)
+//   follow-up 2: AI_FOLLOWUP_2_HOURS after follow-up 1 (default 3)
+//   follow-up 3: AI_FOLLOWUP_3_HOURS after follow-up 2 (default 10, i.e. next morning)
+//   follow-up 4: AI_FOLLOWUP_4_HOURS after follow-up 3 (default 4), if still inside 24h
 //
 // No schema change: the stage is derived from the messages after the
 // customer's last one. The "reply" can come from the bot OR from a
@@ -36,19 +38,31 @@ function hours(envName: string, fallback: number): number {
   return Number.isFinite(raw) && raw > 0 ? raw : fallback
 }
 
-const STAGE_INSTRUCTIONS: Record<number, string> = {
+type Stage = 1 | 2 | 3 | 4
+const LAST_STAGE: Stage = 4
+
+const STYLE =
+  'Escreva como uma pessoa no WhatsApp: UMA mensagem curta (1 a 3 linhas), leve e simpática, com no máximo um emoji por linha. ' +
+  'Sem lista, sem rodapé, sem asterisco de aviso, sem "Passando pra..." e sem pedir pra responder número de faixa. Não pressione. '
+
+const STAGE_INSTRUCTIONS: Record<Stage, string> = {
   1:
-    'ACOMPANHAMENTO 1: o cliente não respondeu à sua última mensagem. Escreva UMA mensagem curta (1 a 3 linhas), leve e simpática. ' +
-    'NÃO repita o pedido de foto ou do valor da conta: ofereça algo novo. ' +
-    'Se ainda não houve estimativa (o cliente não disse o valor da conta), dê o exemplo mais comum da região: ' +
-    '"Pra uma conta de uns R$ 500, a energia solar fica a partir de R$ 390/mês*. É parecido com a tua? Se quiser, responde só o valor aproximado 😉" ' +
-    'e termine com "*Sujeito à aprovação de crédito." ' +
-    'Se você já mandou uma estimativa, pergunte o que achou e se os valores fazem sentido pra ele. Não repita o orçamento inteiro e não pressione.',
+    'ACOMPANHAMENTO 1: o cliente não respondeu à sua última mensagem. ' + STYLE +
+    'Só confira se ele conseguiu ver e se ficou alguma dúvida (ex.: "E aí, conseguiu dar uma olhada? 😊 Ficou alguma dúvida?"). ' +
+    'Não repita o orçamento nem o pedido da conta.',
   2:
-    'ACOMPANHAMENTO 2 (último): o cliente ainda não respondeu. Escreva UMA mensagem curta (2 a 3 linhas) oferecendo contato humano: ' +
-    'diga que, se preferir, nosso especialista pode ligar rapidinho e tirar as dúvidas, sem compromisso, e pergunte qual o melhor horário. ' +
-    'Se houve estimativa, pode lembrar em meia frase um benefício concreto dela. Diga que fica à disposição. Simpático, sem pressão. ' +
+    'ACOMPANHAMENTO 2: o cliente ainda não respondeu. ' + STYLE +
+    'Ofereça algo novo. Se ainda não houve estimativa (ele não disse o valor da conta), dê o exemplo mais comum da região, em 2 ou 3 linhas: ' +
+    '"Só pra tu ter uma ideia: pra uma conta de uns R$ 500, o sistema fica em *R$ 13.390* ☀️, ou 60x a partir de R$ 340 💳, conforme a aprovação do banco. Tua conta é parecida?" ' +
+    'Se você já mandou uma estimativa, pergunte se os valores fizeram sentido pra ele, sem repetir o orçamento inteiro.',
+  3:
+    'ACOMPANHAMENTO 3: o cliente ainda não respondeu. ' + STYLE +
+    'Ofereça contato humano: o nosso especialista pode ligar rapidinho e tirar as dúvidas, sem compromisso; pergunte qual o melhor horário. ' +
     'Não use [[HANDOFF]] nesta mensagem.',
+  4:
+    'ACOMPANHAMENTO 4 (último): o cliente ainda não respondeu. ' + STYLE +
+    'Despedida leve, sem cobrança: diga que deixa o orçamento guardado e que é só chamar quando quiser retomar ' +
+    '(ex.: "Vou deixar teu orçamento guardado aqui 😉 Quando quiser retomar, é só me chamar!"). Não faça pergunta.',
 }
 
 const SKIP_RULE =
@@ -63,15 +77,26 @@ export interface Msg {
 }
 
 /** PontuAll: acompanhamento só entre 8h e 20h (horário de Brasília). */
-export function isFollowUpHours(now: Date): boolean {
-  const hour = Number(
+function brasiliaHour(now: Date): number {
+  return Number(
     new Intl.DateTimeFormat('en-US', {
       timeZone: 'America/Sao_Paulo',
       hour: 'numeric',
       hourCycle: 'h23',
     }).format(now),
   )
+}
+
+export function isFollowUpHours(now: Date): boolean {
+  const hour = brasiliaHour(now)
   return hour >= 8 && hour < 20
+}
+
+/** Saudação certa pra hora de Brasília (o modelo não sabe que horas são). */
+export function greetingHint(now: Date): string {
+  const hour = brasiliaHour(now)
+  const g = hour < 12 ? 'bom dia' : hour < 18 ? 'boa tarde' : 'boa noite'
+  return `Agora são ${hour}h em Brasília: se for cumprimentar, use "${g}".`
 }
 
 // A follow-up is an AI message sent at least this long after the message
@@ -81,10 +106,10 @@ const FOLLOWUP_GAP_MS = 60 * 60 * 1000
 
 /**
  * Given the messages after the customer's last one (newest first),
- * returns which follow-up is next: 1, 2, or null (none left / nothing
+ * returns which follow-up is next: 1 to 4, or null (none left / nothing
  * to follow up).
  */
-export function nextFollowUpStage(after: Msg[], customerAt: number): 1 | 2 | null {
+export function nextFollowUpStage(after: Msg[], customerAt: number): Stage | null {
   if (after.length === 0) return null
   const chrono = [...after].reverse()
   let followUps = 0
@@ -94,8 +119,8 @@ export function nextFollowUpStage(after: Msg[], customerAt: number): 1 | 2 | nul
     if (m.sender_type === 'bot' && m.ai_generated && at - prevAt >= FOLLOWUP_GAP_MS) followUps++
     prevAt = at
   }
-  if (followUps >= 2) return null
-  return (followUps + 1) as 1 | 2
+  if (followUps >= LAST_STAGE) return null
+  return (followUps + 1) as Stage
 }
 
 export async function runAiFollowUps(now: Date = new Date()): Promise<{
@@ -104,8 +129,13 @@ export async function runAiFollowUps(now: Date = new Date()): Promise<{
 }> {
   if (!isFollowUpHours(now)) return { checked: 0, sent: 0 }
   const db = supabaseAdmin()
-  const h1 = hours('AI_FOLLOWUP_1_HOURS', 3) * 3_600_000
-  const h2 = hours('AI_FOLLOWUP_2_HOURS', 17) * 3_600_000
+  const due: Record<Stage, number> = {
+    1: hours('AI_FOLLOWUP_1_HOURS', 1) * 3_600_000,
+    2: hours('AI_FOLLOWUP_2_HOURS', 3) * 3_600_000,
+    3: hours('AI_FOLLOWUP_3_HOURS', 10) * 3_600_000,
+    4: hours('AI_FOLLOWUP_4_HOURS', 4) * 3_600_000,
+  }
+  const minDue = Math.min(...Object.values(due))
   let checked = 0
   let sent = 0
 
@@ -130,7 +160,7 @@ export async function runAiFollowUps(now: Date = new Date()): Promise<{
       if (!ownerId) continue
 
       const since = new Date(now.getTime() - WINDOW_MS).toISOString()
-      const until = new Date(now.getTime() - Math.min(h1, h2)).toISOString()
+      const until = new Date(now.getTime() - minDue).toISOString()
       const { data: convs } = await db
         .from('conversations')
         .select('id, contact_id, assigned_agent_id, ai_autoreply_disabled, status')
@@ -165,13 +195,12 @@ export async function runAiFollowUps(now: Date = new Date()): Promise<{
         const stage = nextFollowUpStage(after, customerAt)
         if (stage === null) continue
         const lastOutboundAt = new Date(after[0].created_at).getTime()
-        const due = stage === 1 ? h1 : h2
-        if (now.getTime() - lastOutboundAt < due) continue
+        if (now.getTime() - lastOutboundAt < due[stage]) continue
 
         const messages = await buildConversationContext(db, conv.id)
         if (messages.length === 0) continue
         const systemPrompt = buildSystemPrompt({
-          userPrompt: `${config.systemPrompt ?? ''}\n\n${STAGE_INSTRUCTIONS[stage]}\n${SKIP_RULE}`,
+          userPrompt: `${config.systemPrompt ?? ''}\n\n${STAGE_INSTRUCTIONS[stage]}\n${greetingHint(now)}\n${SKIP_RULE}`,
           mode: 'draft',
         })
         const { text, usage } = await generateReply({

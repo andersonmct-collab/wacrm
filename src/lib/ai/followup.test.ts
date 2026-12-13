@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('./admin-client', () => ({ supabaseAdmin: () => ({}) }))
 vi.mock('@/lib/flows/meta-send', () => ({ engineSendText: vi.fn() }))
 
-import { isFollowUpHours, nextFollowUpStage, type Msg } from './followup'
+import { greetingHint, isFollowUpHours, nextFollowUpStage, type Msg } from './followup'
 
 const H = 3_600_000
 const T0 = new Date('2026-12-07T20:14:42Z').getTime() // cliente 17:14 (BRT)
@@ -32,8 +32,21 @@ describe('nextFollowUpStage', () => {
   it('after follow-up 1 → follow-up 2', () => {
     expect(nextFollowUpStage(newestFirst(m('bot', 0.01), m('agent', 1.1, false), m('bot', 4.2)), T0)).toBe(2)
   })
-  it('after two follow-ups → nothing', () => {
-    expect(nextFollowUpStage(newestFirst(m('bot', 0.01), m('bot', 3.1), m('bot', 20.2)), T0)).toBeNull()
+  it('after two follow-ups → follow-up 3', () => {
+    expect(nextFollowUpStage(newestFirst(m('bot', 0.01), m('bot', 1.1), m('bot', 4.2)), T0)).toBe(3)
+  })
+  it('after three follow-ups → follow-up 4', () => {
+    expect(
+      nextFollowUpStage(newestFirst(m('bot', 0.01), m('bot', 1.1), m('bot', 4.2), m('bot', 14.8)), T0),
+    ).toBe(4)
+  })
+  it('after four follow-ups → nothing', () => {
+    expect(
+      nextFollowUpStage(
+        newestFirst(m('bot', 0.01), m('bot', 1.1), m('bot', 4.2), m('bot', 14.8), m('bot', 18.9)),
+        T0,
+      ),
+    ).toBeNull()
   })
   it('nothing after the customer → nothing', () => {
     expect(nextFollowUpStage([], T0)).toBeNull()
@@ -46,4 +59,10 @@ describe('isFollowUpHours (8h–20h Brasília)', () => {
   it('blocks 20h', () => expect(isFollowUpHours(new Date('2026-12-08T23:00:00Z'))).toBe(false))
   it('blocks 7h59', () => expect(isFollowUpHours(new Date('2026-12-08T10:59:00Z'))).toBe(false))
   it('blocks midnight', () => expect(isFollowUpHours(new Date('2026-12-08T03:00:00Z'))).toBe(false))
+})
+
+describe('greetingHint (Brasília)', () => {
+  it('bom dia às 8h', () => expect(greetingHint(new Date('2026-12-08T11:00:00Z'))).toContain('bom dia'))
+  it('boa tarde às 15h', () => expect(greetingHint(new Date('2026-12-08T18:00:00Z'))).toContain('boa tarde'))
+  it('boa noite às 19h', () => expect(greetingHint(new Date('2026-12-08T22:00:00Z'))).toContain('boa noite'))
 })
