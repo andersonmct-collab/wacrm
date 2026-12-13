@@ -41,7 +41,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
-    "menuSignOut": "Cerrar sesión"
+    "menuSignOut": "Cerrar sesión",
+    "kits": "Kits solares"
   },
   "Header": {
     "dashboard": "Panel",
@@ -58,7 +59,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
-    "menuSignOut": "Cerrar sesión"
+    "menuSignOut": "Cerrar sesión",
+    "kits": "Kits solares"
   },
   "ModeToggle": {
     "switchMode": "Cambiar al modo {mode}"
@@ -3008,6 +3010,75 @@
       "submitFailed": "Error al enviar la plantilla.",
       "metaApiStatus": "Error de la API de Meta: {status}",
       "syncFailed": "Error al sincronizar las plantillas"
+    }
+  },
+  "Kits": {
+    "page": {
+      "title": "Kits solares",
+      "description": "Registro único de cada kit, con costo y precio de venta. Solo los administradores ven esta página.",
+      "newKit": "Nuevo kit",
+      "colKit": "Kit",
+      "colCost": "Costo total",
+      "colPrice": "Precio de venta",
+      "colInstallment": "60x desde",
+      "colMargin": "Margen",
+      "empty": "Todavía no hay kits.",
+      "inactive": "Fuera de la tabla",
+      "noCost": "sin costo",
+      "noPrice": "sin precio",
+      "delete": "Eliminar",
+      "confirmDelete": "¿Eliminar el kit {name}?",
+      "deleted": "Kit eliminado",
+      "deleteError": "No se pudo eliminar el kit",
+      "loadError": "No se pudieron cargar los kits",
+      "adminOnly": "Solo los administradores pueden ver costos y márgenes.",
+      "footnote": "Costo total = kit del proveedor + materiales + proyecto + equipo + impuesto sobre tu factura (precio menos lo facturado directo). Haz clic en un kit para ver cada ítem."
+    },
+    "form": {
+      "newTitle": "Nuevo kit",
+      "editTitle": "Editar kit",
+      "name": "Nombre",
+      "namePlaceholder": "Ej.: 400 kWh/mes",
+      "generation": "Generación (kWh/mes)",
+      "power": "Potencia (kWp)",
+      "inverter": "Inversor",
+      "modules": "Módulos",
+      "structure": "Estructura",
+      "supplier": "Proveedor",
+      "quotedAt": "Fecha de cotización",
+      "itemsTitle": "Costo de los ítems",
+      "itemsHint": "\"Facturado directo\" es lo que el proveedor factura al cliente: queda fuera de tu factura y del impuesto.",
+      "addItem": "Ítem",
+      "noItems": "Todavía no hay ítems.",
+      "itemLabel": "Descripción del ítem",
+      "kindKit": "Facturado directo",
+      "kindMaterial": "Material",
+      "kindOther": "Otro",
+      "removeItem": "Quitar ítem",
+      "projectCost": "Proyecto y permisos",
+      "laborDays": "Días de obra",
+      "laborDayCost": "Equipo por día",
+      "taxPct": "Impuesto sobre la factura (%)",
+      "salePrice": "Precio de contado",
+      "installment": "Cuota 60x desde",
+      "summaryTitle": "Resumen",
+      "sumSupplier": "Facturado directo (proveedor)",
+      "sumOwnItems": "Materiales y otros",
+      "sumProject": "Proyecto y permisos",
+      "sumLabor": "Equipo",
+      "sumTax": "Impuesto",
+      "sumTotal": "Costo total",
+      "sumMargin": "Margen",
+      "sumPerDay": "Margen por día de obra",
+      "sumPrice20": "Precio para 20% de margen",
+      "active": "Activo en la tabla de venta",
+      "notes": "Notas",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saved": "Kit guardado",
+      "saveError": "No se pudo guardar el kit",
+      "nameRequired": "Ponle un nombre al kit"
     }
   }
 }

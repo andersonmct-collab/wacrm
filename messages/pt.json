@@ -41,7 +41,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
-    "menuSignOut": "Sair"
+    "menuSignOut": "Sair",
+    "kits": "Kits solares"
   },
   "Header": {
     "dashboard": "Painel",
@@ -58,7 +59,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
-    "menuSignOut": "Sair"
+    "menuSignOut": "Sair",
+    "kits": "Kits solares"
   },
   "ModeToggle": {
     "switchMode": "Mudar para o modo {mode}"
@@ -3008,6 +3010,75 @@
       "submitFailed": "Falha ao enviar o modelo.",
       "metaApiStatus": "Erro da API da Meta: {status}",
       "syncFailed": "Falha ao sincronizar os modelos"
+    }
+  },
+  "Kits": {
+    "page": {
+      "title": "Kits solares",
+      "description": "Cadastro único de cada kit, com custo e preço de venda. Só administradores veem esta tela.",
+      "newKit": "Novo kit",
+      "colKit": "Kit",
+      "colCost": "Custo total",
+      "colPrice": "Preço de venda",
+      "colInstallment": "60x a partir de",
+      "colMargin": "Margem",
+      "empty": "Nenhum kit cadastrado ainda.",
+      "inactive": "Fora da tabela",
+      "noCost": "sem custo",
+      "noPrice": "sem preço",
+      "delete": "Excluir",
+      "confirmDelete": "Excluir o kit {name}?",
+      "deleted": "Kit excluído",
+      "deleteError": "Não deu pra excluir o kit",
+      "loadError": "Não deu pra carregar os kits",
+      "adminOnly": "Só administradores podem ver custos e margens.",
+      "footnote": "Custo total = kit do fornecedor + materiais + projeto + equipe + imposto sobre a tua NF (preço menos o que é faturado direto). Clique num kit para ver cada item."
+    },
+    "form": {
+      "newTitle": "Novo kit",
+      "editTitle": "Editar kit",
+      "name": "Nome",
+      "namePlaceholder": "Ex.: 400 kWh/mês",
+      "generation": "Geração (kWh/mês)",
+      "power": "Potência (kWp)",
+      "inverter": "Inversor",
+      "modules": "Módulos",
+      "structure": "Estrutura",
+      "supplier": "Fornecedor",
+      "quotedAt": "Data da cotação",
+      "itemsTitle": "Custo dos itens",
+      "itemsHint": "\"Faturado direto\" é o que o fornecedor fatura ao cliente: fica fora da tua NF e do imposto.",
+      "addItem": "Item",
+      "noItems": "Nenhum item ainda.",
+      "itemLabel": "Descrição do item",
+      "kindKit": "Faturado direto",
+      "kindMaterial": "Material",
+      "kindOther": "Outro",
+      "removeItem": "Remover item",
+      "projectCost": "Projeto e ART (R$)",
+      "laborDays": "Dias de obra",
+      "laborDayCost": "Equipe por dia (R$)",
+      "taxPct": "Imposto sobre a NF (%)",
+      "salePrice": "Preço de venda à vista (R$)",
+      "installment": "Parcela 60x a partir de (R$)",
+      "summaryTitle": "Resumo",
+      "sumSupplier": "Faturado direto (fornecedor)",
+      "sumOwnItems": "Materiais e outros",
+      "sumProject": "Projeto e ART",
+      "sumLabor": "Equipe",
+      "sumTax": "Imposto",
+      "sumTotal": "Custo total",
+      "sumMargin": "Margem",
+      "sumPerDay": "Margem por dia de obra",
+      "sumPrice20": "Preço para 20% de margem",
+      "active": "Ativo na tabela de venda",
+      "notes": "Observações",
+      "cancel": "Cancelar",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "saved": "Kit salvo",
+      "saveError": "Não deu pra salvar o kit",
+      "nameRequired": "Dá um nome ao kit"
     }
   }
 }

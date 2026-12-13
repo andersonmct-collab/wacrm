@@ -41,7 +41,8 @@
     "defaultAvatar": "아바타",
     "menuProfile": "프로필",
     "menuSettings": "설정",
-    "menuSignOut": "로그아웃"
+    "menuSignOut": "로그아웃",
+    "kits": "태양광 키트"
   },
   "Header": {
     "dashboard": "대시보드",
@@ -58,7 +59,8 @@
     "defaultAvatar": "아바타",
     "menuProfile": "프로필",
     "menuSettings": "설정",
-    "menuSignOut": "로그아웃"
+    "menuSignOut": "로그아웃",
+    "kits": "태양광 키트"
   },
   "ModeToggle": {
     "switchMode": "{mode} 모드로 전환"
@@ -3008,6 +3010,75 @@
       "submitFailed": "템플릿을 제출하지 못했습니다.",
       "metaApiStatus": "Meta API 오류: {status}",
       "syncFailed": "템플릿을 동기화하지 못했습니다"
+    }
+  },
+  "Kits": {
+    "page": {
+      "title": "태양광 키트",
+      "description": "키트별 원가와 판매가를 한곳에서 관리합니다. 관리자만 볼 수 있습니다.",
+      "newKit": "새 키트",
+      "colKit": "키트",
+      "colCost": "총원가",
+      "colPrice": "판매가",
+      "colInstallment": "60회 할부부터",
+      "colMargin": "마진",
+      "empty": "등록된 키트가 없습니다.",
+      "inactive": "판매 안 함",
+      "noCost": "원가 없음",
+      "noPrice": "가격 없음",
+      "delete": "삭제",
+      "confirmDelete": "{name} 키트를 삭제할까요?",
+      "deleted": "키트를 삭제했습니다",
+      "deleteError": "키트를 삭제하지 못했습니다",
+      "loadError": "키트를 불러오지 못했습니다",
+      "adminOnly": "원가와 마진은 관리자만 볼 수 있습니다.",
+      "footnote": "총원가 = 공급사 키트 + 자재 + 설계 + 인건비 + 세금(판매가에서 직접 청구분을 뺀 금액 기준). 키트를 누르면 항목별로 볼 수 있습니다."
+    },
+    "form": {
+      "newTitle": "새 키트",
+      "editTitle": "키트 편집",
+      "name": "이름",
+      "namePlaceholder": "예: 월 400 kWh",
+      "generation": "발전량 (kWh/월)",
+      "power": "용량 (kWp)",
+      "inverter": "인버터",
+      "modules": "모듈",
+      "structure": "구조물",
+      "supplier": "공급사",
+      "quotedAt": "견적일",
+      "itemsTitle": "항목별 원가",
+      "itemsHint": "\"직접 청구\"는 공급사가 고객에게 직접 청구하는 금액으로, 세금 계산에서 빠집니다.",
+      "addItem": "항목",
+      "noItems": "항목이 없습니다.",
+      "itemLabel": "항목 설명",
+      "kindKit": "직접 청구",
+      "kindMaterial": "자재",
+      "kindOther": "기타",
+      "removeItem": "항목 삭제",
+      "projectCost": "설계 및 인허가",
+      "laborDays": "시공 일수",
+      "laborDayCost": "일당 인건비",
+      "taxPct": "세율 (%)",
+      "salePrice": "일시불 판매가",
+      "installment": "60회 할부 시작가",
+      "summaryTitle": "요약",
+      "sumSupplier": "직접 청구 (공급사)",
+      "sumOwnItems": "자재 및 기타",
+      "sumProject": "설계 및 인허가",
+      "sumLabor": "인건비",
+      "sumTax": "세금",
+      "sumTotal": "총원가",
+      "sumMargin": "마진",
+      "sumPerDay": "시공일당 마진",
+      "sumPrice20": "마진 20% 가격",
+      "active": "판매표에 표시",
+      "notes": "메모",
+      "cancel": "취소",
+      "save": "저장",
+      "saving": "저장 중…",
+      "saved": "키트를 저장했습니다",
+      "saveError": "키트를 저장하지 못했습니다",
+      "nameRequired": "키트 이름을 입력하세요"
     }
   }
 }

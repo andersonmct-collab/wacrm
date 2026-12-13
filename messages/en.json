@@ -41,7 +41,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Profile",
     "menuSettings": "Settings",
-    "menuSignOut": "Sign out"
+    "menuSignOut": "Sign out",
+    "kits": "Solar kits"
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -58,7 +59,8 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Profile",
     "menuSettings": "Settings",
-    "menuSignOut": "Sign out"
+    "menuSignOut": "Sign out",
+    "kits": "Solar kits"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"
@@ -3008,6 +3010,75 @@
       "submitFailed": "Failed to submit template.",
       "metaApiStatus": "Meta API error: {status}",
       "syncFailed": "Failed to sync templates"
+    }
+  },
+  "Kits": {
+    "page": {
+      "title": "Solar kits",
+      "description": "One record per kit, with its cost and sale price. Only admins can see this page.",
+      "newKit": "New kit",
+      "colKit": "Kit",
+      "colCost": "Total cost",
+      "colPrice": "Sale price",
+      "colInstallment": "60x from",
+      "colMargin": "Margin",
+      "empty": "No kits yet.",
+      "inactive": "Not for sale",
+      "noCost": "no cost",
+      "noPrice": "no price",
+      "delete": "Delete",
+      "confirmDelete": "Delete kit {name}?",
+      "deleted": "Kit deleted",
+      "deleteError": "Could not delete the kit",
+      "loadError": "Could not load the kits",
+      "adminOnly": "Only admins can see costs and margins.",
+      "footnote": "Total cost = supplier kit + materials + project + crew + tax on your invoice (price minus what the supplier bills directly). Click a kit to see each item."
+    },
+    "form": {
+      "newTitle": "New kit",
+      "editTitle": "Edit kit",
+      "name": "Name",
+      "namePlaceholder": "E.g. 400 kWh/month",
+      "generation": "Generation (kWh/month)",
+      "power": "Power (kWp)",
+      "inverter": "Inverter",
+      "modules": "Modules",
+      "structure": "Mounting",
+      "supplier": "Supplier",
+      "quotedAt": "Quote date",
+      "itemsTitle": "Item costs",
+      "itemsHint": "\"Billed direct\" is what the supplier bills to the customer: it stays out of your invoice and its tax.",
+      "addItem": "Item",
+      "noItems": "No items yet.",
+      "itemLabel": "Item description",
+      "kindKit": "Billed direct",
+      "kindMaterial": "Material",
+      "kindOther": "Other",
+      "removeItem": "Remove item",
+      "projectCost": "Project and permit",
+      "laborDays": "Install days",
+      "laborDayCost": "Crew per day",
+      "taxPct": "Tax on invoice (%)",
+      "salePrice": "Cash sale price",
+      "installment": "60x installment from",
+      "summaryTitle": "Summary",
+      "sumSupplier": "Billed direct (supplier)",
+      "sumOwnItems": "Materials and other",
+      "sumProject": "Project and permit",
+      "sumLabor": "Crew",
+      "sumTax": "Tax",
+      "sumTotal": "Total cost",
+      "sumMargin": "Margin",
+      "sumPerDay": "Margin per install day",
+      "sumPrice20": "Price for a 20% margin",
+      "active": "Active in the price list",
+      "notes": "Notes",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Kit saved",
+      "saveError": "Could not save the kit",
+      "nameRequired": "Give the kit a name"
     }
   }
 }
