@@ -58,6 +58,9 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
   const [power, setPower] = useState("");
   const [inverter, setInverter] = useState("");
   const [modules, setModules] = useState("");
+  const [inverterKw, setInverterKw] = useState("");
+  const [moduleCount, setModuleCount] = useState("");
+  const [moduleWatts, setModuleWatts] = useState("");
   const [structure, setStructure] = useState("");
   const [supplier, setSupplier] = useState("");
   const [quotedAt, setQuotedAt] = useState("");
@@ -80,6 +83,9 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
     setPower(show(kit?.power_kwp));
     setInverter(kit?.inverter ?? "");
     setModules(kit?.modules ?? "");
+    setInverterKw(show(kit?.inverter_kw));
+    setModuleCount(show(kit?.module_count));
+    setModuleWatts(show(kit?.module_watts));
     setStructure(kit?.structure ?? "");
     setSupplier(kit?.supplier ?? "SolFácil");
     setQuotedAt(kit?.quoted_at ?? "");
@@ -130,7 +136,12 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
       account_id: accountId,
       name: name.trim(),
       generation_kwh: parseNum(generation),
-      power_kwp: parseNum(power),
+      power_kwp: parseNum(power) ?? (parseNum(moduleCount) && parseNum(moduleWatts)
+        ? Math.round(parseNum(moduleCount)! * parseNum(moduleWatts)!) / 1000
+        : null),
+      inverter_kw: parseNum(inverterKw),
+      module_count: parseNum(moduleCount) != null ? Math.round(parseNum(moduleCount)!) : null,
+      module_watts: parseNum(moduleWatts) != null ? Math.round(parseNum(moduleWatts)!) : null,
       inverter: inverter.trim() || null,
       modules: modules.trim() || null,
       structure: structure.trim() || null,
@@ -187,6 +198,20 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
               <div className="grid gap-1.5">
                 <Label className="text-muted-foreground">{t("power")}</Label>
                 <Input inputMode="decimal" value={power} onChange={(e) => setPower(e.target.value)} className={inputClass} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label className="text-muted-foreground">{t("inverterKw")}</Label>
+                <Input inputMode="decimal" value={inverterKw} onChange={(e) => setInverterKw(e.target.value)} className={inputClass} />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-1.5">
+                  <Label className="text-muted-foreground">{t("moduleCount")}</Label>
+                  <Input inputMode="numeric" value={moduleCount} onChange={(e) => setModuleCount(e.target.value)} className={inputClass} />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label className="text-muted-foreground">{t("moduleWatts")}</Label>
+                  <Input inputMode="numeric" value={moduleWatts} onChange={(e) => setModuleWatts(e.target.value)} className={inputClass} />
+                </div>
               </div>
               <div className="grid gap-1.5">
                 <Label className="text-muted-foreground">{t("inverter")}</Label>

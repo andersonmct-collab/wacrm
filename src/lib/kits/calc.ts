@@ -24,7 +24,10 @@ export interface SolarKit {
   generation_kwh: number | null;
   power_kwp: number | null;
   inverter: string | null;
+  inverter_kw: number | null;
   modules: string | null;
+  module_count: number | null;
+  module_watts: number | null;
   structure: string | null;
   supplier: string | null;
   quoted_at: string | null;

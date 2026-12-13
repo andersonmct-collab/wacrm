@@ -9,14 +9,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { KitForm } from "@/components/kits/kit-form";
 import {
   computeKitCosts,
@@ -33,6 +25,9 @@ function toKit(row: Record<string, unknown>): SolarKit {
   return {
     ...(row as unknown as SolarKit),
     power_kwp: n(row.power_kwp),
+    inverter_kw: n(row.inverter_kw),
+    module_count: n(row.module_count),
+    module_watts: n(row.module_watts),
     project_cost: Number(row.project_cost ?? 0),
     labor_days: Number(row.labor_days ?? 0),
     labor_day_cost: Number(row.labor_day_cost ?? 0),
@@ -41,6 +36,17 @@ function toKit(row: Record<string, unknown>): SolarKit {
     installment_60x: n(row.installment_60x),
     items: normalizeItems(row.items),
   };
+}
+
+const num = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+
+function Spec({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="text-right font-medium text-foreground tabular-nums">{value ?? "—"}</span>
+    </div>
+  );
 }
 
 export default function KitsPage() {
@@ -60,8 +66,8 @@ export default function KitsPage() {
       .from("solar_kits")
       .select("*")
       .eq("account_id", accountId)
-      .order("position", { ascending: true })
-      .order("generation_kwh", { ascending: true });
+      .order("generation_kwh", { ascending: true, nullsFirst: false })
+      .order("position", { ascending: true });
     if (error) {
       console.error("solar_kits load:", error.message);
       toast.error(t("loadError"));
@@ -119,91 +125,94 @@ export default function KitsPage() {
         </Button>
       </div>
 
-      <div className="mt-6 overflow-x-auto rounded-lg border border-border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("colKit")}</TableHead>
-              <TableHead className="text-right">{t("colCost")}</TableHead>
-              <TableHead className="text-right">{t("colPrice")}</TableHead>
-              <TableHead className="text-right">{t("colInstallment")}</TableHead>
-              <TableHead className="text-right">{t("colMargin")}</TableHead>
-              <TableHead className="w-10" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {!loading && kits.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
-                  {t("empty")}
-                </TableCell>
-              </TableRow>
-            )}
-            {kits.map((kit) => {
-              const c = computeKitCosts(kit);
-              return (
-                <TableRow
-                  key={kit.id}
-                  className="cursor-pointer"
-                  onClick={() => {
-                    setEditing(kit);
-                    setFormOpen(true);
+      {!loading && kits.length === 0 && (
+        <p className="mt-6 rounded-lg border border-border bg-card py-8 text-center text-sm text-muted-foreground">
+          {t("empty")}
+        </p>
+      )}
+
+      <div className="mt-6 grid grid-cols-2 gap-3">
+        {kits.map((kit) => {
+          const c = computeKitCosts(kit);
+          const panels =
+            kit.module_count != null && kit.module_watts != null
+              ? `${kit.module_count} × ${kit.module_watts} W`
+              : kit.module_count != null
+                ? String(kit.module_count)
+                : null;
+          return (
+            <div
+              key={kit.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => {
+                setEditing(kit);
+                setFormOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setEditing(kit);
+                  setFormOpen(true);
+                }
+              }}
+              className={`relative flex cursor-pointer flex-col rounded-xl border border-border bg-card p-3 text-xs transition-colors hover:border-primary/60 sm:p-4 sm:text-sm ${
+                kit.active ? "" : "opacity-70"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-1">
+                <div className="min-w-0">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
+                      {kit.generation_kwh != null ? num(kit.generation_kwh) : "—"}
+                    </span>
+                    <span className="text-muted-foreground">{t("cardGeneration")}</span>
+                  </div>
+                  {!kit.active && (
+                    <Badge variant="secondary" className="mt-1">
+                      {t("inactive")}
+                    </Badge>
+                  )}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="-mr-2 -mt-2 h-8 w-8 shrink-0 text-muted-foreground"
+                  aria-label={t("delete")}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void handleDelete(kit);
                   }}
                 >
-                  <TableCell>
-                    <div className="flex items-center gap-2 font-medium text-foreground">
-                      {kit.name}
-                      {!kit.active && <Badge variant="secondary">{t("inactive")}</Badge>}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {[
-                        kit.power_kwp != null ? `${String(kit.power_kwp).replace(".", ",")} kWp` : null,
-                        kit.inverter,
-                        kit.modules,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {c.hasCosts ? formatBRL(c.total ?? c.costBeforeTax) : <span className="text-muted-foreground">{t("noCost")}</span>}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {kit.sale_price != null ? formatBRL(kit.sale_price) : <span className="text-muted-foreground">{t("noPrice")}</span>}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {kit.installment_60x != null ? formatBRL(kit.installment_60x) : "—"}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {c.margin != null ? (
-                      <>
-                        {formatBRL(c.margin)}
-                        <span className="ml-1 text-xs text-muted-foreground">
-                          ({(c.marginPct! * 100).toFixed(1).replace(".", ",")}%)
-                        </span>
-                      </>
-                    ) : (
-                      "—"
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t("delete")}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleDelete(kit);
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <div className="mt-3 space-y-1">
+                <Spec label={t("cardInverter")} value={kit.inverter_kw != null ? `${num(kit.inverter_kw)} kW` : null} />
+                <Spec label={t("cardPanels")} value={panels} />
+                <Spec label={t("cardPower")} value={kit.power_kwp != null ? `${num(kit.power_kwp)} kWp` : null} />
+              </div>
+
+              <div className="mt-3 space-y-1 border-t border-border pt-3">
+                <Spec label={t("cardPrice")} value={kit.sale_price != null ? formatBRL(kit.sale_price) : t("noPrice")} />
+                {kit.installment_60x != null && (
+                  <Spec label={t("cardInstallment")} value={formatBRL(kit.installment_60x)} />
+                )}
+                <Spec
+                  label={t("cardMargin")}
+                  value={
+                    c.margin != null
+                      ? `${formatBRL(c.margin)} (${(c.marginPct! * 100).toFixed(1).replace(".", ",")}%)`
+                      : c.hasCosts
+                        ? t("noPrice")
+                        : t("noCost")
+                  }
+                />
+              </div>
+            </div>
+          );
+        })}
       </div>
       <p className="mt-3 text-xs text-muted-foreground">{t("footnote")}</p>
 

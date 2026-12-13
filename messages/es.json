@@ -3032,7 +3032,15 @@
       "deleteError": "No se pudo eliminar el kit",
       "loadError": "No se pudieron cargar los kits",
       "adminOnly": "Solo los administradores pueden ver costos y márgenes.",
-      "footnote": "Costo total = kit del proveedor + materiales + proyecto + equipo + impuesto sobre tu factura (precio menos lo facturado directo). Haz clic en un kit para ver cada ítem."
+      "footnote": "Costo total = kit del proveedor + materiales + proyecto + equipo + impuesto sobre tu factura (precio menos lo facturado directo). Haz clic en un kit para ver cada ítem.",
+      "cardGeneration": "kWh/mes",
+      "cardInverter": "Inversor",
+      "cardPanels": "Paneles",
+      "cardPower": "Potencia",
+      "cardPrice": "Venta",
+      "cardCost": "Costo",
+      "cardMargin": "Margen",
+      "cardInstallment": "60x de"
     },
     "form": {
       "newTitle": "Nuevo kit",
@@ -3041,8 +3049,8 @@
       "namePlaceholder": "Ej.: 400 kWh/mes",
       "generation": "Generación (kWh/mes)",
       "power": "Potencia (kWp)",
-      "inverter": "Inversor",
-      "modules": "Módulos",
+      "inverter": "Modelo del inversor",
+      "modules": "Modelo de los paneles",
       "structure": "Estructura",
       "supplier": "Proveedor",
       "quotedAt": "Fecha de cotización",
@@ -3078,7 +3086,10 @@
       "saving": "Guardando…",
       "saved": "Kit guardado",
       "saveError": "No se pudo guardar el kit",
-      "nameRequired": "Ponle un nombre al kit"
+      "nameRequired": "Ponle un nombre al kit",
+      "inverterKw": "Potencia del inversor (kW)",
+      "moduleCount": "Cant. de paneles",
+      "moduleWatts": "Panel (W)"
     }
   }
 }

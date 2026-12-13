@@ -3032,7 +3032,15 @@
       "deleteError": "키트를 삭제하지 못했습니다",
       "loadError": "키트를 불러오지 못했습니다",
       "adminOnly": "원가와 마진은 관리자만 볼 수 있습니다.",
-      "footnote": "총원가 = 공급사 키트 + 자재 + 설계 + 인건비 + 세금(판매가에서 직접 청구분을 뺀 금액 기준). 키트를 누르면 항목별로 볼 수 있습니다."
+      "footnote": "총원가 = 공급사 키트 + 자재 + 설계 + 인건비 + 세금(판매가에서 직접 청구분을 뺀 금액 기준). 키트를 누르면 항목별로 볼 수 있습니다.",
+      "cardGeneration": "kWh/월",
+      "cardInverter": "인버터",
+      "cardPanels": "패널",
+      "cardPower": "출력",
+      "cardPrice": "판매가",
+      "cardCost": "원가",
+      "cardMargin": "마진",
+      "cardInstallment": "60회"
     },
     "form": {
       "newTitle": "새 키트",
@@ -3041,8 +3049,8 @@
       "namePlaceholder": "예: 월 400 kWh",
       "generation": "발전량 (kWh/월)",
       "power": "용량 (kWp)",
-      "inverter": "인버터",
-      "modules": "모듈",
+      "inverter": "인버터 모델",
+      "modules": "패널 모델",
       "structure": "구조물",
       "supplier": "공급사",
       "quotedAt": "견적일",
@@ -3078,7 +3086,10 @@
       "saving": "저장 중…",
       "saved": "키트를 저장했습니다",
       "saveError": "키트를 저장하지 못했습니다",
-      "nameRequired": "키트 이름을 입력하세요"
+      "nameRequired": "키트 이름을 입력하세요",
+      "inverterKw": "인버터 출력 (kW)",
+      "moduleCount": "패널 수",
+      "moduleWatts": "패널 (W)"
     }
   }
 }

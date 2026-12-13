@@ -3032,7 +3032,15 @@
       "deleteError": "Could not delete the kit",
       "loadError": "Could not load the kits",
       "adminOnly": "Only admins can see costs and margins.",
-      "footnote": "Total cost = supplier kit + materials + project + crew + tax on your invoice (price minus what the supplier bills directly). Click a kit to see each item."
+      "footnote": "Total cost = supplier kit + materials + project + crew + tax on your invoice (price minus what the supplier bills directly). Click a kit to see each item.",
+      "cardGeneration": "kWh/month",
+      "cardInverter": "Inverter",
+      "cardPanels": "Panels",
+      "cardPower": "Power",
+      "cardPrice": "Price",
+      "cardCost": "Cost",
+      "cardMargin": "Margin",
+      "cardInstallment": "60x of"
     },
     "form": {
       "newTitle": "New kit",
@@ -3041,8 +3049,8 @@
       "namePlaceholder": "E.g. 400 kWh/month",
       "generation": "Generation (kWh/month)",
       "power": "Power (kWp)",
-      "inverter": "Inverter",
-      "modules": "Modules",
+      "inverter": "Inverter model",
+      "modules": "Panel model",
       "structure": "Mounting",
       "supplier": "Supplier",
       "quotedAt": "Quote date",
@@ -3078,7 +3086,10 @@
       "saving": "Saving…",
       "saved": "Kit saved",
       "saveError": "Could not save the kit",
-      "nameRequired": "Give the kit a name"
+      "nameRequired": "Give the kit a name",
+      "inverterKw": "Inverter power (kW)",
+      "moduleCount": "Panel count",
+      "moduleWatts": "Panel (W)"
     }
   }
 }
