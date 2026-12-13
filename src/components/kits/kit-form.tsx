@@ -285,8 +285,8 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
                 <p className="text-sm text-muted-foreground">{t("noItems")}</p>
               )}
               {items.map((it, idx) => (
-                <div key={idx} className="grid grid-cols-[1fr_7rem_8rem_auto] gap-2">
-                  <Input value={it.label} onChange={(e) => updateItem(idx, { label: e.target.value })} placeholder={t("itemLabel")} className={inputClass} />
+                <div key={idx} className="grid grid-cols-[1fr_9rem_auto] gap-2 border-b border-border/40 pb-2 sm:grid-cols-[1fr_7rem_8rem_auto] sm:border-0 sm:pb-0">
+                  <Input value={it.label} onChange={(e) => updateItem(idx, { label: e.target.value })} placeholder={t("itemLabel")} className={`${inputClass} col-span-3 sm:col-span-1`} />
                   <Input inputMode="decimal" value={it.amount} onChange={(e) => updateItem(idx, { amount: e.target.value })} placeholder="0,00" className={inputClass} />
                   <select
                     value={it.kind}

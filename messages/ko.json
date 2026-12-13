@@ -3094,7 +3094,7 @@
       "moduleCount": "패널 수",
       "moduleWatts": "패널 (W)",
       "archive": "삭제",
-      "archiveConfirmTitle": "{name} 키트를 삭제할까요?",
+      "archiveConfirmTitle": "{name}을(를) 삭제할까요?",
       "archiveConfirmBody": "목록에서 빠지지만 조회와 이미 사용한 견적·판매를 위해 보관됩니다. 나중에 삭제된 항목 보기에서 복원할 수 있습니다.",
       "archiveConfirm": "삭제",
       "archived": "키트를 목록에서 뺐습니다",

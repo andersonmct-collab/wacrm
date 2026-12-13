@@ -3094,7 +3094,7 @@
       "moduleCount": "Qtd. de painéis",
       "moduleWatts": "Painel (W)",
       "archive": "Excluir",
-      "archiveConfirmTitle": "Excluir o kit {name}?",
+      "archiveConfirmTitle": "Excluir {name}?",
       "archiveConfirmBody": "Ele sai da lista, mas fica guardado no banco para consulta e para orçamentos ou vendas que já usaram ele. Dá para restaurar depois em Ver excluídos.",
       "archiveConfirm": "Sim, excluir",
       "archived": "Kit excluído da lista",

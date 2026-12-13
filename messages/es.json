@@ -3094,7 +3094,7 @@
       "moduleCount": "Cant. de paneles",
       "moduleWatts": "Panel (W)",
       "archive": "Eliminar",
-      "archiveConfirmTitle": "¿Eliminar el kit {name}?",
+      "archiveConfirmTitle": "¿Eliminar {name}?",
       "archiveConfirmBody": "Sale de la lista, pero queda guardado para consulta y para presupuestos o ventas que ya lo usaron. Se puede restaurar después en Ver eliminados.",
       "archiveConfirm": "Sí, eliminar",
       "archived": "Kit quitado de la lista",

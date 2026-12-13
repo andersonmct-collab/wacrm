@@ -3094,7 +3094,7 @@
       "moduleCount": "Panel count",
       "moduleWatts": "Panel (W)",
       "archive": "Delete",
-      "archiveConfirmTitle": "Delete kit {name}?",
+      "archiveConfirmTitle": "Delete {name}?",
       "archiveConfirmBody": "It leaves the list but stays stored for lookup and for quotes or sales that already used it. You can restore it later under Show deleted.",
       "archiveConfirm": "Yes, delete",
       "archived": "Kit removed from the list",
