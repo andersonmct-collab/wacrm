@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
-import nextConfig from "../next.config";
+import type { NextConfig } from "next";
+import * as configModule from "../next.config";
+
+// Namespace import + cast: the Hostinger build type-checks this file in a
+// staging copy where `../next.config` resolves without its default export,
+// which broke `next build` there (TS1192). The runtime value is the same.
+const nextConfig = (configModule as unknown as { default: NextConfig }).default;
 
 async function cacheControlFor(pathname: string) {
   const rules = (await nextConfig.headers?.()) ?? [];
