@@ -3043,7 +3043,9 @@
       "cardInstallment": "60x de",
       "showArchived": "Ver excluídos ({count})",
       "hideArchived": "Voltar aos kits",
-      "archivedBadge": "Excluído"
+      "archivedBadge": "Excluído",
+      "sectionOnGrid": "Kits on-grid",
+      "sectionHybrid": "Kit solar híbrido"
     },
     "form": {
       "newTitle": "Novo kit",
@@ -3100,7 +3102,10 @@
       "archived": "Kit excluído da lista",
       "restore": "Restaurar",
       "restored": "Kit restaurado",
-      "archiveError": "Não deu pra alterar o kit"
+      "archiveError": "Não deu pra alterar o kit",
+      "category": "Categoria",
+      "categoryOnGrid": "Kit on-grid (ligado à rede)",
+      "categoryHybrid": "Kit solar híbrido (com bateria)"
     }
   }
 }

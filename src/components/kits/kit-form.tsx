@@ -28,6 +28,7 @@ import {
   formatBRL,
   priceForMargin,
   type KitItem,
+  type KitCategory,
   type KitItemKind,
   type SolarKit,
 } from "@/lib/kits/calc";
@@ -62,6 +63,7 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
   const supabase = createClient();
 
   const [name, setName] = useState("");
+  const [category, setCategory] = useState<KitCategory>("on_grid");
   const [generation, setGeneration] = useState("");
   const [power, setPower] = useState("");
   const [inverter, setInverter] = useState("");
@@ -88,6 +90,7 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
     if (!open) return;
     /* eslint-disable react-hooks/set-state-in-effect -- reset do formulário ao abrir */
     setName(kit?.name ?? "");
+    setCategory(kit?.category ?? "on_grid");
     setGeneration(show(kit?.generation_kwh));
     setPower(show(kit?.power_kwp));
     setInverter(kit?.inverter ?? "");
@@ -167,6 +170,7 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
     const payload = {
       account_id: accountId,
       name: name.trim(),
+      category,
       generation_kwh: parseNum(generation),
       power_kwp: parseNum(power) ?? (parseNum(moduleCount) && parseNum(moduleWatts)
         ? Math.round(parseNum(moduleCount)! * parseNum(moduleWatts)!) / 1000
@@ -222,6 +226,17 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
               <div className="grid gap-1.5 sm:col-span-2">
                 <Label className="text-muted-foreground">{t("name")}</Label>
                 <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("namePlaceholder")} className={inputClass} />
+              </div>
+              <div className="grid gap-1.5 sm:col-span-2">
+                <Label className="text-muted-foreground">{t("category")}</Label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as KitCategory)}
+                  className="h-9 w-full rounded-lg border border-border bg-muted px-2 text-sm text-foreground outline-none focus:border-primary"
+                >
+                  <option value="on_grid">{t("categoryOnGrid")}</option>
+                  <option value="hybrid">{t("categoryHybrid")}</option>
+                </select>
               </div>
               <div className="grid gap-1.5">
                 <Label className="text-muted-foreground">{t("generation")}</Label>

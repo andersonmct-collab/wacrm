@@ -3043,7 +3043,9 @@
       "cardInstallment": "60회",
       "showArchived": "삭제된 항목 보기 ({count})",
       "hideArchived": "키트로 돌아가기",
-      "archivedBadge": "삭제됨"
+      "archivedBadge": "삭제됨",
+      "sectionOnGrid": "계통 연계형 키트",
+      "sectionHybrid": "하이브리드 태양광 키트"
     },
     "form": {
       "newTitle": "새 키트",
@@ -3100,7 +3102,10 @@
       "archived": "키트를 목록에서 뺐습니다",
       "restore": "복원",
       "restored": "키트를 복원했습니다",
-      "archiveError": "키트를 변경하지 못했습니다"
+      "archiveError": "키트를 변경하지 못했습니다",
+      "category": "분류",
+      "categoryOnGrid": "계통 연계형 키트",
+      "categoryHybrid": "하이브리드 태양광 키트 (배터리 포함)"
     }
   }
 }

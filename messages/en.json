@@ -3043,7 +3043,9 @@
       "cardInstallment": "60x of",
       "showArchived": "Show deleted ({count})",
       "hideArchived": "Back to kits",
-      "archivedBadge": "Deleted"
+      "archivedBadge": "Deleted",
+      "sectionOnGrid": "On-grid kits",
+      "sectionHybrid": "Hybrid solar kits"
     },
     "form": {
       "newTitle": "New kit",
@@ -3100,7 +3102,10 @@
       "archived": "Kit removed from the list",
       "restore": "Restore",
       "restored": "Kit restored",
-      "archiveError": "Could not update the kit"
+      "archiveError": "Could not update the kit",
+      "category": "Category",
+      "categoryOnGrid": "On-grid kit",
+      "categoryHybrid": "Hybrid solar kit (with battery)"
     }
   }
 }

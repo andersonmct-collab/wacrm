@@ -13,7 +13,9 @@ import { KitForm } from "@/components/kits/kit-form";
 import {
   computeKitCosts,
   formatBRL,
+  KIT_CATEGORIES,
   normalizeItems,
+  type KitCategory,
   type SolarKit,
 } from "@/lib/kits/calc";
 
@@ -24,6 +26,7 @@ function toKit(row: Record<string, unknown>): SolarKit {
   const n = (v: unknown) => (v == null ? null : Number(v));
   return {
     ...(row as unknown as SolarKit),
+    category: (row.category === "hybrid" ? "hybrid" : "on_grid") as KitCategory,
     power_kwp: n(row.power_kwp),
     inverter_kw: n(row.inverter_kw),
     module_count: n(row.module_count),
@@ -121,81 +124,95 @@ export default function KitsPage() {
         </p>
       )}
 
-      <div className="mt-6 grid grid-cols-2 gap-3">
-        {kits.filter((k) => (showArchived ? k.archived_at : !k.archived_at)).map((kit) => {
-          const c = computeKitCosts(kit);
-          const panels =
-            kit.module_count != null && kit.module_watts != null
-              ? `${kit.module_count} × ${kit.module_watts} W`
-              : kit.module_count != null
-                ? String(kit.module_count)
-                : null;
-          return (
-            <div
-              key={kit.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                setEditing(kit);
-                setFormOpen(true);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setEditing(kit);
-                  setFormOpen(true);
-                }
-              }}
-              className={`relative flex cursor-pointer flex-col rounded-xl border border-border bg-card p-3 text-xs transition-colors hover:border-primary/60 sm:p-4 sm:text-sm ${
-                kit.active ? "" : "opacity-70"
-              }`}
-            >
-              <div>
-                <div className="min-w-0">
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
-                      {kit.generation_kwh != null ? num(kit.generation_kwh) : "—"}
-                    </span>
-                    <span className="text-muted-foreground">{t("cardGeneration")}</span>
+      {KIT_CATEGORIES.map((category) => {
+        const group = kits.filter(
+          (k) => k.category === category && (showArchived ? k.archived_at : !k.archived_at),
+        );
+        if (group.length === 0) return null;
+        return (
+          <section key={category} className="mt-6">
+            <h2 className="mb-3 text-lg font-semibold tracking-tight text-foreground">
+              {t(category === "hybrid" ? "sectionHybrid" : "sectionOnGrid")}
+              <span className="ml-2 text-sm font-normal text-muted-foreground">{group.length}</span>
+            </h2>
+            <div className="grid grid-cols-2 gap-3">
+              {group.map((kit) => {
+                const c = computeKitCosts(kit);
+                const panels =
+                  kit.module_count != null && kit.module_watts != null
+                    ? `${kit.module_count} × ${kit.module_watts} W`
+                    : kit.module_count != null
+                      ? String(kit.module_count)
+                      : null;
+                return (
+                  <div
+                    key={kit.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      setEditing(kit);
+                      setFormOpen(true);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setEditing(kit);
+                        setFormOpen(true);
+                      }
+                    }}
+                    className={`relative flex cursor-pointer flex-col rounded-xl border border-border bg-card p-3 text-xs transition-colors hover:border-primary/60 sm:p-4 sm:text-sm ${
+                      kit.active ? "" : "opacity-70"
+                    }`}
+                  >
+                    <div>
+                      <div className="min-w-0">
+                        <div className="flex items-baseline gap-1">
+                          <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
+                            {kit.generation_kwh != null ? num(kit.generation_kwh) : "—"}
+                          </span>
+                          <span className="text-muted-foreground">{t("cardGeneration")}</span>
+                        </div>
+                        {kit.archived_at ? (
+                          <Badge variant="secondary" className="mt-1">
+                            {t("archivedBadge")}
+                          </Badge>
+                        ) : !kit.active ? (
+                          <Badge variant="secondary" className="mt-1">
+                            {t("inactive")}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 space-y-1">
+                      <Spec label={t("cardInverter")} value={kit.inverter_kw != null ? `${num(kit.inverter_kw)} kW` : null} />
+                      <Spec label={t("cardPanels")} value={panels} />
+                      <Spec label={t("cardPower")} value={kit.power_kwp != null ? `${num(kit.power_kwp)} kWp` : null} />
+                    </div>
+
+                    <div className="mt-3 space-y-1 border-t border-border pt-3">
+                      <Spec label={t("cardPrice")} value={kit.sale_price != null ? formatBRL(kit.sale_price) : t("noPrice")} />
+                      {kit.installment_60x != null && (
+                        <Spec label={t("cardInstallment")} value={formatBRL(kit.installment_60x)} />
+                      )}
+                      <Spec
+                        label={t("cardMargin")}
+                        value={
+                          c.margin != null
+                            ? `${formatBRL(c.margin)} (${(c.marginPct! * 100).toFixed(1).replace(".", ",")}%)`
+                            : c.hasCosts
+                              ? t("noPrice")
+                              : t("noCost")
+                        }
+                      />
+                    </div>
                   </div>
-                  {kit.archived_at ? (
-                    <Badge variant="secondary" className="mt-1">
-                      {t("archivedBadge")}
-                    </Badge>
-                  ) : !kit.active ? (
-                    <Badge variant="secondary" className="mt-1">
-                      {t("inactive")}
-                    </Badge>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="mt-3 space-y-1">
-                <Spec label={t("cardInverter")} value={kit.inverter_kw != null ? `${num(kit.inverter_kw)} kW` : null} />
-                <Spec label={t("cardPanels")} value={panels} />
-                <Spec label={t("cardPower")} value={kit.power_kwp != null ? `${num(kit.power_kwp)} kWp` : null} />
-              </div>
-
-              <div className="mt-3 space-y-1 border-t border-border pt-3">
-                <Spec label={t("cardPrice")} value={kit.sale_price != null ? formatBRL(kit.sale_price) : t("noPrice")} />
-                {kit.installment_60x != null && (
-                  <Spec label={t("cardInstallment")} value={formatBRL(kit.installment_60x)} />
-                )}
-                <Spec
-                  label={t("cardMargin")}
-                  value={
-                    c.margin != null
-                      ? `${formatBRL(c.margin)} (${(c.marginPct! * 100).toFixed(1).replace(".", ",")}%)`
-                      : c.hasCosts
-                        ? t("noPrice")
-                        : t("noCost")
-                  }
-                />
-              </div>
+                );
+              })}
             </div>
-          );
-        })}
-      </div>
+          </section>
+        );
+      })}
       <p className="mt-3 text-xs text-muted-foreground">{t("footnote")}</p>
       {(showArchived || kits.some((k) => k.archived_at)) && (
         <Button variant="ghost" size="sm" className="mt-2 text-muted-foreground" onClick={() => setShowArchived((v) => !v)}>

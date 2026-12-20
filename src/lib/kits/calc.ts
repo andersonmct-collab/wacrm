@@ -11,6 +11,10 @@
 
 export type KitItemKind = "kit" | "material" | "outro";
 
+/** on_grid = kit comum ligado à rede; hybrid = kit solar híbrido (com bateria). */
+export type KitCategory = "on_grid" | "hybrid";
+export const KIT_CATEGORIES: KitCategory[] = ["on_grid", "hybrid"];
+
 export interface KitItem {
   label: string;
   amount: number;
@@ -21,6 +25,7 @@ export interface SolarKit {
   id: string;
   account_id: string;
   name: string;
+  category: KitCategory;
   generation_kwh: number | null;
   power_kwp: number | null;
   inverter: string | null;
