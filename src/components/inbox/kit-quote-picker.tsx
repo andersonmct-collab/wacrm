@@ -59,6 +59,8 @@ export function KitQuotePicker({ open, onOpenChange, onPick }: KitQuotePickerPro
   const { accountId } = useAuth();
   const [kits, setKits] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
+  // Linha escolhida (Kit solar / Kit solar híbrido): primeiro a linha, depois o kit.
+  const [line, setLine] = useState<KitCategory>("on_grid");
 
   useEffect(() => {
     if (!open || !accountId) return;
@@ -89,6 +91,9 @@ export function KitQuotePicker({ open, onOpenChange, onPick }: KitQuotePickerPro
     };
   }, [open, accountId]);
 
+  const lines = KIT_CATEGORIES.filter((c) => kits.some((k) => k.category === c));
+  const shownLine = lines.includes(line) ? line : (lines[0] ?? "on_grid");
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -106,15 +111,31 @@ export function KitQuotePicker({ open, onOpenChange, onPick }: KitQuotePickerPro
               {t("kitQuotesEmpty")}
             </p>
           ) : (
-            <div className="flex flex-col gap-4">
-              {KIT_CATEGORIES.map((category) => {
+            <div className="flex flex-col gap-3">
+              {lines.length > 1 && (
+                <div className="flex gap-2" role="tablist">
+                  {lines.map((category) => (
+                    <button
+                      key={category}
+                      type="button"
+                      role="tab"
+                      aria-selected={category === shownLine}
+                      onClick={() => setLine(category)}
+                      className={
+                        category === shownLine
+                          ? "rounded-full border border-primary bg-primary/15 px-3 py-1.5 text-sm font-medium text-foreground"
+                          : "rounded-full border border-border bg-muted/40 px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground"
+                      }
+                    >
+                      {t(category === "hybrid" ? "kitLineHybrid" : "kitLineOnGrid")}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {[shownLine].map((category) => {
                 const list = kits.filter((k) => k.category === category);
-                if (list.length === 0) return null;
                 return (
                   <section key={category}>
-                    <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {t(category === "hybrid" ? "kitLineHybrid" : "kitLineOnGrid")}
-                    </h3>
                     <ul className="flex flex-col gap-1">
                       {list.map((kit) => (
                         <li key={kit.id}>
