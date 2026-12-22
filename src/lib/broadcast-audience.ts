@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { fetchAllInChunks, fetchAllPages } from '@/lib/supabase/paged-query';
 import type { Contact } from '@/types';
+import { contactOptedOut } from '@/lib/contacts/automation-opt-out';
 
 export type CustomFieldOperator = 'is' | 'is_not' | 'contains';
 
@@ -128,7 +129,9 @@ export async function resolveAudienceContacts(
   resolveCsv: (rows: CsvAudienceRow[]) => Promise<Contact[]>,
 ): Promise<Contact[]> {
   const excluded = await fetchExcludedIds(db, audience);
-  const keep = (contact: Contact) => !excluded.has(contact.id);
+  // PontuAll: contato fora das automações nunca entra num disparo.
+  const keep = (contact: Contact) =>
+    !excluded.has(contact.id) && !contactOptedOut(contact);
 
   if (audience.type === 'all') {
     return (await fetchAllContacts(db)).filter(keep);
@@ -142,7 +145,7 @@ export async function resolveAudienceContacts(
   if (!ids) return [];
   const wanted = [...ids].filter((id) => !excluded.has(id));
   if (wanted.length === 0) return [];
-  return fetchContactsByIds(db, wanted);
+  return (await fetchContactsByIds(db, wanted)).filter(keep);
 }
 
 export async function countAudience(

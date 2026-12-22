@@ -50,6 +50,11 @@ import {
 import { deleteAccountMedia } from "@/lib/storage/upload-media";
 import { TemplatePicker } from "./template-picker";
 import { AiThreadBanner } from "./ai-thread-banner";
+import {
+  AutomationOptOutBanner,
+  AutomationOptOutButton,
+  HideWhenOptedOut,
+} from "./automation-opt-out";
 import { buildReplyPreview } from "./reply-quote";
 import {
   renderTemplateBody,
@@ -1056,6 +1061,12 @@ export function MessageThread({
         </div>
 
         <div className="flex items-center gap-2">
+          {/* PontuAll: tirar / reativar o contato nas automações. */}
+          <AutomationOptOutButton
+            contactId={contact.id}
+            optedOut={contact.automations_opt_out}
+          />
+
           {/* Contact-panel toggle — desktop only. The contact sidebar
               eats a chunk of horizontal width that crowds the thread on
               smaller laptops; this lets agents reclaim it when they just
@@ -1302,6 +1313,16 @@ export function MessageThread({
       {/* AI auto-reply banner — take over an active bot, or resume it
           after a handoff. Renders nothing unless the account has
           auto-reply configured. */}
+      {/* PontuAll: faixa vermelha quando o contato está fora das
+          automações; nesse caso a faixa da IA some. */}
+      <AutomationOptOutBanner
+        contactId={contact.id}
+        optedOut={contact.automations_opt_out}
+      />
+      <HideWhenOptedOut
+        contactId={contact.id}
+        optedOut={contact.automations_opt_out}
+      >
       <AiThreadBanner
         conversationId={conversation.id}
         disabled={conversation.ai_autoreply_disabled ?? false}
@@ -1315,6 +1336,7 @@ export function MessageThread({
           }
         }}
       />
+      </HideWhenOptedOut>
 
       {/* Composer */}
       <MessageComposer

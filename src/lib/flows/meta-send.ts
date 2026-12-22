@@ -16,6 +16,10 @@ import {
 import { resolveContactSendTarget } from '@/lib/whatsapp/wa-identity'
 import { assertConversationInAccount } from '@/lib/whatsapp/conversation-scope'
 import { supabaseAdmin } from './admin-client'
+import {
+  AutomationOptOutError,
+  contactOptedOut,
+} from '@/lib/contacts/automation-opt-out'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('LibErrors')
@@ -96,12 +100,16 @@ export async function engineSendText(
 
   const { data: contact, error: contactErr } = await db
     .from('contacts')
-    .select('id, phone, wa_user_id')
+    .select('id, phone, wa_user_id, automations_opt_out')
     .eq('id', args.contactId)
     .eq('account_id', args.accountId)
     .maybeSingle()
   if (contactErr || !contact) {
     throw new Error(t('send.contactNotFound'))
+  }
+  // PontuAll: contato fora das automações — nada automático sai.
+  if (contactOptedOut(contact)) {
+    throw new AutomationOptOutError(contact.id)
   }
 
   // Same for the conversation the message lands in — see
@@ -212,12 +220,16 @@ export async function engineSendMedia(
 
   const { data: contact, error: contactErr } = await db
     .from('contacts')
-    .select('id, phone, wa_user_id')
+    .select('id, phone, wa_user_id, automations_opt_out')
     .eq('id', args.contactId)
     .eq('account_id', args.accountId)
     .maybeSingle()
   if (contactErr || !contact) {
     throw new Error(t('send.contactNotFound'))
+  }
+  // PontuAll: contato fora das automações — nada automático sai.
+  if (contactOptedOut(contact)) {
+    throw new AutomationOptOutError(contact.id)
   }
 
   // Same for the conversation the message lands in — see
@@ -370,12 +382,16 @@ async function sendInteractiveViaMeta(
   // Migration 017 moved both tables to account-scoped tenancy.
   const { data: contact, error: contactErr } = await db
     .from('contacts')
-    .select('id, phone, wa_user_id')
+    .select('id, phone, wa_user_id, automations_opt_out')
     .eq('id', input.contactId)
     .eq('account_id', input.accountId)
     .maybeSingle()
   if (contactErr || !contact) {
     throw new Error(t('send.contactNotFound'))
+  }
+  // PontuAll: contato fora das automações — nada automático sai.
+  if (contactOptedOut(contact)) {
+    throw new AutomationOptOutError(contact.id)
   }
 
   // Same for the conversation the message lands in — see

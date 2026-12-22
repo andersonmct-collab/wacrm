@@ -17,6 +17,7 @@ import {
 } from '@/lib/flows/meta-send'
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
+import { isContactOptedOut } from '@/lib/contacts/automation-opt-out'
 
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */
@@ -91,6 +92,8 @@ export async function dispatchInboundToAiReply(
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
+    // PontuAll: contato fora das automações — a IA não responde.
+    if (await isContactOptedOut(db, contactId)) return
     // PontuAll: o responsável atribuído (assigned_agent_id) é só quem
     // acompanha a conversa; a IA continua atendendo. Só a pausa
     // (ai_autoreply_disabled, botão "Pausar IA") faz a IA parar.

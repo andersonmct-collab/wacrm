@@ -16,6 +16,11 @@ import {
   RATE_LIMITS,
 } from '@/lib/rate-limit'
 import { getT } from '@/lib/i18n/translate'
+import {
+  OPT_OUT_REASON,
+  loadOptedOutPhoneDigits,
+  phoneMatchesOptOut,
+} from '@/lib/contacts/automation-opt-out'
 
 const t = getT('Api')
 
@@ -167,8 +172,22 @@ export async function POST(request: Request) {
     let sentCount = 0
     let failedCount = 0
 
+    // PontuAll: quem está fora das automações não recebe disparo, mesmo
+    // que o número venha de uma lista CSV ou de um filtro antigo.
+    const optedOutPhones = await loadOptedOutPhoneDigits(supabase, accountId)
+
     for (const recipient of recipients) {
       const sanitized = sanitizePhoneForMeta(recipient.phone)
+
+      if (phoneMatchesOptOut(sanitized, optedOutPhones)) {
+        results.push({
+          phone: recipient.phone,
+          status: 'failed',
+          error: OPT_OUT_REASON,
+        })
+        failedCount++
+        continue
+      }
 
       if (!isValidE164(sanitized)) {
         results.push({

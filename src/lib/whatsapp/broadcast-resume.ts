@@ -24,6 +24,7 @@ import { chunk } from '@/lib/supabase/paged-query';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { resolveTemplateRow } from '@/lib/whatsapp/template-body';
 import { sanitizePhoneForMeta, isValidE164 } from '@/lib/whatsapp/phone-utils';
+import { OPT_OUT_REASON } from '@/lib/contacts/automation-opt-out';
 
 /** Which recipients a resume pass picks up. */
 export type ResumeScope = 'pending' | 'failed' | 'all';
@@ -120,6 +121,11 @@ interface RecipientRow {
 }
 
 /** Supabase renders an embedded to-one join as an object or a 1-array. */
+function contactOptedOutRow(row: RecipientRow): boolean {
+  const c = Array.isArray(row.contact) ? row.contact[0] : row.contact;
+  return (c as { automations_opt_out?: boolean | null } | null)?.automations_opt_out === true;
+}
+
 function contactPhone(row: RecipientRow): string | null {
   const c = Array.isArray(row.contact) ? row.contact[0] : row.contact;
   return c?.phone ?? null;
@@ -156,6 +162,7 @@ export async function planBroadcastResume(
   const statuses = scopeStatuses(scope);
   const sendable: RecipientRow[] = [];
   const unsendable: string[] = [];
+  const optedOutRows: string[] = [];
   let inScopeCount: number | null = null;
   let scanned = 0;
 
@@ -171,7 +178,7 @@ export async function planBroadcastResume(
       error: recError,
     } = await db
       .from('broadcast_recipients')
-      .select('id, template_params, contact:contacts(phone)', { count: 'exact' })
+      .select('id, template_params, contact:contacts(phone, automations_opt_out)', { count: 'exact' })
       .eq('broadcast_id', broadcastId)
       .in('status', statuses)
       // Oldest first, so repeated capped passes chew through the backlog
@@ -193,12 +200,27 @@ export async function planBroadcastResume(
     // it failed now: leaving it 'pending' would keep the broadcast in
     // 'sending' forever, which is the very symptom being fixed.
     for (const row of rows) {
+      // PontuAll: contato fora das automações não recebe o disparo.
+      if (contactOptedOutRow(row)) {
+        optedOutRows.push(row.id);
+        continue;
+      }
       const sanitized = sanitizePhoneForMeta(contactPhone(row) ?? '');
       if (isValidE164(sanitized)) sendable.push(row);
       else unsendable.push(row.id);
     }
 
     if (rows.length < RESUME_MAX_PER_REQUEST) break;
+  }
+
+  for (const ids of chunk(optedOutRows)) {
+    await db
+      .from('broadcast_recipients')
+      .update({
+        status: 'failed',
+        error_message: OPT_OUT_REASON,
+      })
+      .in('id', ids);
   }
 
   for (const ids of chunk(unsendable)) {

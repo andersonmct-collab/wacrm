@@ -5,6 +5,7 @@ import { buildSystemPrompt } from './defaults'
 import { generateReply } from './generate'
 import { logAiUsage } from './usage'
 import { engineSendText } from '@/lib/flows/meta-send'
+import { loadOptedOutContactIds } from '@/lib/contacts/automation-opt-out'
 
 // ============================================================
 // PontuAll: AI follow-ups ("e aí, o que achou do orçamento?").
@@ -172,10 +173,14 @@ export async function runAiFollowUps(now: Date = new Date()): Promise<{
         .order('last_message_at', { ascending: true })
         .limit(MAX_CONVERSATIONS)
 
+      // PontuAll: contatos fora das automações não recebem acompanhamento.
+      const optedOut = await loadOptedOutContactIds(db, accountId)
+
       for (const conv of (convs ?? []) as {
         id: string
         contact_id: string
       }[]) {
+        if (optedOut.has(conv.contact_id)) continue
         checked++
         const { data: recent } = await db
           .from('messages')

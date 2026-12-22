@@ -17,6 +17,10 @@ import {
   templateHeaderMediaUrl,
 } from '@/lib/whatsapp/template-body'
 import { supabaseAdmin } from './admin-client'
+import {
+  AutomationOptOutError,
+  contactOptedOut,
+} from '@/lib/contacts/automation-opt-out'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('LibErrors')
@@ -126,12 +130,16 @@ async function sendViaMeta(input: SendInput): Promise<{ whatsapp_message_id: str
   // new tenancy column.
   const { data: contact, error: contactErr } = await db
     .from('contacts')
-    .select('id, phone, wa_user_id')
+    .select('id, phone, wa_user_id, automations_opt_out')
     .eq('id', input.contactId)
     .eq('account_id', input.accountId)
     .maybeSingle()
   if (contactErr || !contact) {
     throw new Error(t('send.contactNotFound'))
+  }
+  // PontuAll: contato fora das automações — nada automático sai.
+  if (contactOptedOut(contact)) {
+    throw new AutomationOptOutError(contact.id)
   }
 
   // Same for the conversation the message lands in — see

@@ -42,6 +42,7 @@ import { getDateLocale } from "@/i18n/date-locale";
 import { contactHandle } from "@/lib/whatsapp/wa-identity";
 import { addContactTag, deleteContactTag } from "@/lib/contacts/tag-api";
 import { ContactDealsSection } from "./contact-deals-section";
+import { AutomationOptOutButton } from "./automation-opt-out";
 
 interface ContactSidebarProps {
   contact: Contact | null;
@@ -264,6 +265,17 @@ export function ContactSidebar({ contact, embedded = false }: ContactSidebarProp
               <div className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground">
                 <Mail className="h-4 w-4 text-muted-foreground" />
                 <span className="truncate">{contact.email}</span>
+              </div>
+            )}
+
+            {/* PontuAll: tirar / reativar nas automações. */}
+            {canManageContactTags && (
+              <div className="px-1 pt-1">
+                <AutomationOptOutButton
+                  contactId={contact.id}
+                  optedOut={contact.automations_opt_out}
+                  variant="full"
+                />
               </div>
             )}
           </div>

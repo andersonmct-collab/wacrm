@@ -1,5 +1,6 @@
 import { supabaseAdmin } from './admin-client'
 import { engineSendTemplate } from '@/lib/automations/meta-send'
+import { loadOptedOutContactIds } from '@/lib/contacts/automation-opt-out'
 
 // ============================================================
 // PontuAll: retomada de clientes parados (fora da janela de 24h).
@@ -134,8 +135,12 @@ export async function runReengagement(now: Date = new Date()): Promise<{
         .order('last_message_at', { ascending: true })
         .limit(200)
 
+      // PontuAll: contatos fora das automações não recebem retomada.
+      const optedOut = await loadOptedOutContactIds(db, accountId)
+
       for (const conv of (convs ?? []) as { id: string; contact_id: string }[]) {
         if (sent >= MAX_PER_RUN) break
+        if (optedOut.has(conv.contact_id)) continue
         checked++
         const { data: recent } = await db
           .from('messages')

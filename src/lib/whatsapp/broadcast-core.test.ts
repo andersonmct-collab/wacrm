@@ -51,7 +51,10 @@ describe('createBroadcast validation', () => {
 // Build a Supabase-shaped mock that gets createBroadcast past its config +
 // template lookups and into persistence. `rpcResult` is what the atomic
 // create_broadcast_with_recipients RPC returns.
-function makeDb(rpcResult: { data: unknown; error: unknown }) {
+function makeDb(
+  rpcResult: { data: unknown; error: unknown },
+  optedOut: string[] = [],
+) {
   const calls = {
     rpc: [] as { name: string; args: unknown }[],
     // Incremented if the OLD non-atomic path (a direct broadcasts /
@@ -81,6 +84,15 @@ function makeDb(rpcResult: { data: unknown; error: unknown }) {
         };
         return chain;
       }
+      if (table === 'contacts') {
+        // PontuAll opt-out lookup: .select().eq().eq().in()
+        const chain: Record<string, unknown> = {
+          select: () => chain,
+          eq: () => chain,
+          in: () => Promise.resolve({ data: optedOut.map((id) => ({ id })), error: null }),
+        };
+        return chain;
+      }
       if (table === 'broadcasts' || table === 'broadcast_recipients') {
         calls.usedDirectInsert++;
         return {
@@ -101,6 +113,23 @@ function makeDb(rpcResult: { data: unknown; error: unknown }) {
   } as unknown as SupabaseClient;
   return { db: database, calls };
 }
+
+describe('createBroadcast contact opt-out (PontuAll)', () => {
+  it('drops a contact that is out of automations and counts it as rejected', async () => {
+    const { db, calls } = makeDb(
+      { data: [], error: null },
+      ['c1'],
+    );
+    await expect(
+      createBroadcast(db, 'acc', 'user', {
+        templateName: 'promo',
+        recipients: [{ to: '+5551999998888' }],
+      })
+    ).rejects.toMatchObject({ code: 'bad_request', status: 400 });
+    // Nothing was persisted for the opted-out contact.
+    expect(calls.rpc).toHaveLength(0);
+  });
+});
 
 describe('createBroadcast recipient validation (#586)', () => {
   it('counts a recipient without a leading + as rejected instead of sending it abroad', async () => {

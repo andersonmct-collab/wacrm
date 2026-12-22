@@ -25,6 +25,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { AutomationOptOutButton } from '@/components/inbox/automation-opt-out';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Phone,
@@ -446,7 +447,7 @@ export function ContactDetailView({
                   </div>
                 </div>
               </div>
-              <div className="mt-3">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   onClick={() => setTemplatePickerOpen(true)}
@@ -460,6 +461,13 @@ export function ContactDetailView({
                   )}
                   {t('sendTemplateBtn')}
                 </Button>
+                {/* PontuAll: tirar / reativar nas automações. */}
+                <AutomationOptOutButton
+                  contactId={contact.id}
+                  optedOut={contact.automations_opt_out}
+                  variant="full"
+                  className="w-auto py-1.5 text-xs"
+                />
               </div>
             </SheetHeader>
 

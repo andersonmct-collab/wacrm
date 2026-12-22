@@ -182,6 +182,41 @@ export async function createBroadcast(
     return true;
   });
 
+  // PontuAll: contatos fora das automações não recebem disparo. Saem
+  // aqui, antes de criar as linhas de destinatário, e contam como
+  // rejeitados na resposta.
+  let optedOutCount = 0;
+  if (deduped.length > 0) {
+    const { data: optRows, error: optErr } = await db
+      .from('contacts')
+      .select('id')
+      .eq('account_id', accountId)
+      .eq('automations_opt_out', true)
+      .in('id', deduped.map((r) => r.contactId));
+    if (optErr) {
+      console.error('[broadcast-core] opt-out lookup error:', optErr);
+      throw new BroadcastError('internal', 'Failed to check contact opt-outs', 500);
+    }
+    const optedOut = new Set(((optRows ?? []) as { id: string }[]).map((r) => r.id));
+    if (optedOut.size > 0) {
+      for (let i = deduped.length - 1; i >= 0; i--) {
+        if (optedOut.has(deduped[i].contactId)) {
+          deduped.splice(i, 1);
+          optedOutCount++;
+        }
+      }
+      rejected += optedOutCount;
+    }
+  }
+
+  if (deduped.length === 0 && optedOutCount > 0) {
+    throw new BroadcastError(
+      'bad_request',
+      'All recipients are out of automations (opted out of automatic messages)',
+      400
+    );
+  }
+
   if (deduped.length === 0) {
     throw new BroadcastError(
       'bad_request',
@@ -246,7 +281,7 @@ export async function createBroadcast(
     templateRow,
     planned,
     rejected,
-    duplicates: resolved.length - deduped.length,
+    duplicates: resolved.length - deduped.length - optedOutCount,
   };
 }
 

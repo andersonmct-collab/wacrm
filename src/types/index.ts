@@ -119,6 +119,12 @@ export interface Contact {
   email?: string;
   company?: string;
   avatar_url?: string;
+  /** PontuAll (migration 071): true → o contato pediu para não receber
+   *  mais mensagens automáticas (IA, acompanhamentos, retomadas, fluxos,
+   *  automações e disparos). A equipe ainda pode responder à mão. */
+  automations_opt_out?: boolean;
+  /** Quando o contato foi tirado das automações. */
+  automations_opt_out_at?: string | null;
   created_at: string;
   updated_at: string;
   /** Hydrated by queries that embed `contact_tags(tags(*))` (e.g. the
