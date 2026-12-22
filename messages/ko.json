@@ -439,7 +439,13 @@
         "document": "문서",
         "audio": "오디오"
       },
-      "uploadFailed": "업로드에 실패했습니다."
+      "uploadFailed": "업로드에 실패했습니다.",
+      "kitQuotes": "키트 견적",
+      "kitQuotesHint": "키트를 선택하면 견적 문구가 메시지 입력창에 들어갑니다. 확인 후 보내세요.",
+      "kitQuotesEmpty": "활성 키트가 없습니다.",
+      "kitLineOnGrid": "태양광 키트",
+      "kitLineHybrid": "하이브리드 태양광 키트",
+      "kitQuoteNoPrice": "가격 없음"
     },
     "bubble": {
       "photo": "사진",
@@ -3105,7 +3111,11 @@
       "archiveError": "키트를 변경하지 못했습니다",
       "category": "분류",
       "categoryOnGrid": "계통 연계형 키트",
-      "categoryHybrid": "하이브리드 태양광 키트 (배터리 포함)"
+      "categoryHybrid": "하이브리드 태양광 키트 (배터리 포함)",
+      "quoteMessage": "견적 문구 (WhatsApp)",
+      "quoteMessageEdit": "문구 편집",
+      "quoteMessageReset": "기본값으로",
+      "quoteMessageHint": "비워 두면 키트 정보로 만든 기본 문구를 사용합니다."
     }
   }
 }

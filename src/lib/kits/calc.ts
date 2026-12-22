@@ -47,6 +47,8 @@ export interface SolarKit {
   archived_at: string | null;
   position: number;
   notes: string | null;
+  /** Texto próprio do orçamento para o WhatsApp. Null = texto padrão. */
+  quote_message?: string | null;
   created_at?: string;
   updated_at?: string;
 }

@@ -439,7 +439,13 @@
         "document": "document",
         "audio": "audio"
       },
-      "uploadFailed": "Upload failed."
+      "uploadFailed": "Upload failed.",
+      "kitQuotes": "Kit quote",
+      "kitQuotesHint": "Pick a kit and its quote text goes into the message box. Review and send.",
+      "kitQuotesEmpty": "No active kits yet.",
+      "kitLineOnGrid": "Solar kit",
+      "kitLineHybrid": "Hybrid solar kit",
+      "kitQuoteNoPrice": "No price set"
     },
     "bubble": {
       "photo": "Photo",
@@ -3105,7 +3111,11 @@
       "archiveError": "Could not update the kit",
       "category": "Category",
       "categoryOnGrid": "On-grid kit",
-      "categoryHybrid": "Hybrid solar kit (with battery)"
+      "categoryHybrid": "Hybrid solar kit (with battery)",
+      "quoteMessage": "Quote text (WhatsApp)",
+      "quoteMessageEdit": "Edit text",
+      "quoteMessageReset": "Back to default",
+      "quoteMessageHint": "Empty uses the default text built from the kit data (updates when the price changes). Used by the Kit quote button in the chat."
     }
   }
 }

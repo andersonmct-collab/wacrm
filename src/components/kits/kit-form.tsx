@@ -32,6 +32,7 @@ import {
   type KitItemKind,
   type SolarKit,
 } from "@/lib/kits/calc";
+import { buildDefaultQuoteMessage } from "@/lib/kits/quote-message";
 
 interface KitFormProps {
   open: boolean;
@@ -83,6 +84,7 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
   const [installment, setInstallment] = useState("");
   const [active, setActive] = useState(true);
   const [notes, setNotes] = useState("");
+  const [quoteMessage, setQuoteMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -112,6 +114,7 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
     setInstallment(show(kit?.installment_60x));
     setActive(kit?.active ?? true);
     setNotes(kit?.notes ?? "");
+    setQuoteMessage(kit?.quote_message ?? "");
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [open, kit]);
 
@@ -132,6 +135,24 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
     sale_price: parseNum(salePrice),
   };
   const costs = computeKitCosts(draft);
+  // Texto padrão com o que está no formulário agora (prévia e ponto de partida).
+  const defaultQuote = buildDefaultQuoteMessage({
+    name,
+    category,
+    generation_kwh: parseNum(generation),
+    power_kwp:
+      parseNum(power) ??
+      (parseNum(moduleCount) && parseNum(moduleWatts)
+        ? Math.round(parseNum(moduleCount)! * parseNum(moduleWatts)!) / 1000
+        : null),
+    inverter: inverter.trim() || null,
+    inverter_kw: parseNum(inverterKw),
+    module_count: parseNum(moduleCount),
+    module_watts: parseNum(moduleWatts),
+    structure: structure.trim() || null,
+    sale_price: parseNum(salePrice),
+    installment_60x: parseNum(installment),
+  });
   const price20 = priceForMargin(draft, 0.2);
 
   const updateItem = (idx: number, patch: Partial<ItemDraft>) =>
@@ -192,6 +213,8 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
       installment_60x: parseNum(installment),
       active,
       notes: notes.trim() || null,
+      // Vazio = texto padrão, montado com os dados do kit na hora de usar.
+      quote_message: quoteMessage.trim() || null,
       position: kit?.position ?? parseNum(generation) ?? 0,
     };
     const { error } = kit
@@ -381,6 +404,28 @@ export function KitForm({ open, onOpenChange, kit, accountId, onSaved }: KitForm
               <div className="grid gap-1.5">
                 <Label className="text-muted-foreground">{t("notes")}</Label>
                 <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={inputClass} />
+              </div>
+              <div className="grid gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-muted-foreground">{t("quoteMessage")}</Label>
+                  {quoteMessage.trim() ? (
+                    <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setQuoteMessage("")}>
+                      {t("quoteMessageReset")}
+                    </Button>
+                  ) : (
+                    <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setQuoteMessage(defaultQuote)}>
+                      {t("quoteMessageEdit")}
+                    </Button>
+                  )}
+                </div>
+                <Textarea
+                  value={quoteMessage}
+                  onChange={(e) => setQuoteMessage(e.target.value)}
+                  placeholder={defaultQuote}
+                  rows={10}
+                  className={inputClass}
+                />
+                <p className="text-xs text-muted-foreground">{t("quoteMessageHint")}</p>
               </div>
             </section>
           </div>

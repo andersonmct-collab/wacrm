@@ -439,7 +439,13 @@
         "document": "documento",
         "audio": "áudio"
       },
-      "uploadFailed": "Falha ao enviar o arquivo."
+      "uploadFailed": "Falha ao enviar o arquivo.",
+      "kitQuotes": "Orçamento de kit",
+      "kitQuotesHint": "Escolhe o kit e o texto do orçamento entra na caixa de mensagem. Revisa e envia.",
+      "kitQuotesEmpty": "Nenhum kit ativo cadastrado.",
+      "kitLineOnGrid": "Kit solar",
+      "kitLineHybrid": "Kit solar híbrido",
+      "kitQuoteNoPrice": "Sem preço cadastrado"
     },
     "bubble": {
       "photo": "Foto",
@@ -3105,7 +3111,11 @@
       "archiveError": "Não deu pra alterar o kit",
       "category": "Categoria",
       "categoryOnGrid": "Kit on-grid (ligado à rede)",
-      "categoryHybrid": "Kit solar híbrido (com bateria)"
+      "categoryHybrid": "Kit solar híbrido (com bateria)",
+      "quoteMessage": "Texto do orçamento (WhatsApp)",
+      "quoteMessageEdit": "Editar texto",
+      "quoteMessageReset": "Voltar ao padrão",
+      "quoteMessageHint": "Vazio usa o texto padrão, montado com os dados do kit (muda sozinho quando o preço muda). É o texto do botão Orçamento de kit na conversa."
     }
   }
 }

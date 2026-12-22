@@ -22,6 +22,7 @@ import {
   Plus,
   MessageSquareDashed,
   Zap,
+  Sun,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GatedButton } from "@/components/ui/gated-button";
@@ -55,6 +56,7 @@ import {
 import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
 import type { InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplyPicker } from "./quick-reply-picker";
+import { KitQuotePicker } from "./kit-quote-picker";
 
 /** Media content types an agent can send from the composer. */
 export type ComposerMediaKind = "image" | "video" | "document" | "audio";
@@ -169,6 +171,7 @@ export function MessageComposer({
     useState<InteractiveMessagePayload>(blankButtonsPayload);
   const [savingQuickReply, setSavingQuickReply] = useState(false);
   const [quickReplyOpen, setQuickReplyOpen] = useState(false);
+  const [kitQuoteOpen, setKitQuoteOpen] = useState(false);
 
   // Media attachment state. `draft` holds an uploaded-but-not-yet-sent
   // attachment; `busy` covers the upload/transcode window.
@@ -203,6 +206,8 @@ export function MessageComposer({
   // For solo users this is always true — single-owner accounts pass
   // every capability — so the disabled branch is a no-op there.
   const canSend = useCan("send-messages");
+  // Kits (and their prices) are owner/admin only — same as the Kits page.
+  const canSeeKits = useCan("edit-settings");
   const readOnly = !canSend;
   // Media (like free-form text) is only allowed inside the 24h window.
   const inputsDisabled = readOnly || sessionExpired;
@@ -369,16 +374,9 @@ export function MessageComposer({
     }
   }, [interactivePayload, t]);
 
-  // A picked quick reply: text fills the composer; interactive opens the
-  // builder pre-filled so the agent can tweak before sending.
-  const handlePickQuickReply = useCallback(
-    (qr: QuickReply) => {
-      setQuickReplyOpen(false);
-      if (qr.kind === "interactive" && qr.interactive_payload) {
-        openInteractiveBuilder(qr.interactive_payload);
-        return;
-      }
-      const body = qr.content_text ?? "";
+  // Appends a text snippet to the draft and puts the cursor at the end.
+  const insertSnippet = useCallback(
+    (body: string) => {
       // Separate the snippet from any existing draft with a newline so the
       // words don't run together ("Thanks" + "we'll…" → "Thankswe'll…").
       setText((prev) =>
@@ -393,7 +391,31 @@ export function MessageComposer({
         }
       });
     },
-    [openInteractiveBuilder, adjustHeight],
+    [adjustHeight],
+  );
+
+  // A picked quick reply: text fills the composer; interactive opens the
+  // builder pre-filled so the agent can tweak before sending.
+  const handlePickQuickReply = useCallback(
+    (qr: QuickReply) => {
+      setQuickReplyOpen(false);
+      if (qr.kind === "interactive" && qr.interactive_payload) {
+        openInteractiveBuilder(qr.interactive_payload);
+        return;
+      }
+      insertSnippet(qr.content_text ?? "");
+    },
+    [openInteractiveBuilder, insertSnippet],
+  );
+
+  // A picked kit quote: the ready-made quote text fills the composer so
+  // the agent can review it before sending. Nothing is sent here.
+  const handlePickKitQuote = useCallback(
+    (body: string) => {
+      setKitQuoteOpen(false);
+      insertSnippet(body);
+    },
+    [insertSnippet],
   );
 
   // Upload a captured file to chat-media and stage it as a draft.
@@ -715,6 +737,12 @@ export function MessageComposer({
                 <Zap className="mr-2 h-4 w-4" />
                 {t("quickReplies")}
               </DropdownMenuItem>
+              {canSeeKits && (
+                <DropdownMenuItem onClick={() => setKitQuoteOpen(true)}>
+                  <Sun className="mr-2 h-4 w-4" />
+                  {t("kitQuotes")}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
 
@@ -828,6 +856,13 @@ export function MessageComposer({
       </Dialog>
 
       {/* Quick-reply picker. */}
+      {canSeeKits && (
+        <KitQuotePicker
+          open={kitQuoteOpen}
+          onOpenChange={setKitQuoteOpen}
+          onPick={handlePickKitQuote}
+        />
+      )}
       <QuickReplyPicker
         open={quickReplyOpen}
         onOpenChange={setQuickReplyOpen}
