@@ -23,6 +23,7 @@ import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
+import { isBillRangeReply } from '@/lib/ai/bill-range-buttons'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import { inboxUrl, previewForMessage, sendPushToAccount } from '@/lib/push/send'
 import {
@@ -971,7 +972,10 @@ async function processMessage(
     !contentConsumed &&
     // PontuAll: toque num botão de resposta rápida de MODELO (ex.: "Quero
     // a simulação" da retomada) também vai para a IA responder.
-    (!interactiveReplyId || message.type === 'button') &&
+    // Os botões da faixa da conta também: quem mandou foi a própria IA.
+    (!interactiveReplyId ||
+      message.type === 'button' ||
+      isBillRangeReply(interactiveReplyId)) &&
     (inboundText.trim() || isCustomerMedia)
   ) {
     await dispatchInboundToAiReply({

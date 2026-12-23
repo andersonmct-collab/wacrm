@@ -54,7 +54,7 @@ const STAGE_INSTRUCTIONS: Record<Stage, string> = {
   2:
     'ACOMPANHAMENTO 2: o cliente ainda não respondeu. ' + STYLE +
     'Ofereça algo novo. Se ainda não houve estimativa (ele não disse o valor da conta), dê o exemplo mais comum da região, em 2 ou 3 linhas: ' +
-    '"Só pra tu ter uma ideia: pra uma conta de uns R$ 500, o sistema fica em *R$ 13.390* ☀️, ou 60x a partir de R$ 340 💳, conforme a aprovação do banco. Tua conta é parecida?" ' +
+    '"Só pra tu ter uma ideia: pra uma conta de uns R$ 500, o sistema fica em *R$ 12.890* ☀️, ou 60x a partir de R$ 320 💳, conforme a aprovação do banco. Tua conta é parecida?" ' +
     'Se você já mandou uma estimativa, pergunte se os valores fizeram sentido pra ele, sem repetir o orçamento inteiro.',
   3:
     'ACOMPANHAMENTO 3: o cliente ainda não respondeu. ' + STYLE +

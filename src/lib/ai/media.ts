@@ -108,6 +108,36 @@ async function transcribeAudio(
       .trim()
     return text || null
   }
+  // Conta no OpenRouter (Claude não ouve áudio): transcreve com um modelo do
+  // Gemini pela mesma chave. OPENROUTER_TRANSCRIBE_MODEL troca o modelo.
+  if (config.baseUrl?.includes('openrouter.ai')) {
+    const format = mimeType.includes('mpeg') ? 'mp3' : mimeType.includes('mp4') ? 'm4a' : 'ogg'
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
+      body: JSON.stringify({
+        model: process.env.OPENROUTER_TRANSCRIBE_MODEL || 'google/gemini-3.1-flash-lite',
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: TRANSCRIBE_PROMPT },
+              { type: 'input_audio', input_audio: { data: buffer.toString('base64'), format } },
+            ],
+          },
+        ],
+      }),
+      signal: AbortSignal.timeout(40_000),
+    })
+    if (!res.ok) {
+      console.warn('[ai media] OpenRouter transcription failed:', res.status, await res.text().catch(() => ''))
+      return null
+    }
+    const data = (await res.json().catch(() => null)) as {
+      choices?: { message?: { content?: string } }[]
+    } | null
+    return data?.choices?.[0]?.message?.content?.trim() || null
+  }
   if (config.provider === 'openai') {
     const form = new FormData()
     const ext = mimeType.includes('mpeg') ? 'mp3' : mimeType.includes('mp4') ? 'm4a' : 'ogg'
