@@ -17,7 +17,11 @@ import {
 } from '@/lib/flows/meta-send'
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
-import { isContactOptedOut } from '@/lib/contacts/automation-opt-out'
+import {
+  AutomationOptOutError,
+  isContactOptedOut,
+} from '@/lib/contacts/automation-opt-out'
+import { AiError } from './types'
 
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */
@@ -145,14 +149,18 @@ export async function dispatchInboundToAiReply(
     }
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
-    if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) return
+    if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) {
+      // PontuAll: sem aviso, o cliente ficaria falando sozinho.
+      await alertUnanswered(args, 'a IA chegou ao limite de respostas nesta conversa')
+      return
+    }
 
     const messages = await buildConversationContext(db, conversationId)
     if (messages.length === 0) return
 
     // PontuAll: download the customer's recent photos / PDFs so the model
     // can read the power bill itself. Best effort, never throws.
-    await hydrateAttachments(db, accountId, messages, config)
+    const { unheardAudio } = await hydrateAttachments(db, accountId, messages, config)
 
     // Account-wide throttle on the shared BYO key. The per-conversation
     // cap bounds one thread; this bounds a burst across many threads (a
@@ -167,6 +175,7 @@ export async function dispatchInboundToAiReply(
       console.warn(
         `[ai auto-reply] account ${accountId} hit the per-account rate limit — skipping this inbound.`,
       )
+      await alertUnanswered(args, 'muitas mensagens ao mesmo tempo e a IA não respondeu esta')
       return
     }
 
@@ -206,7 +215,7 @@ export async function dispatchInboundToAiReply(
       knowledge,
     })
 
-    const { text: rawText, handoff, usage } = await generateReply({
+    const { text: rawText, handoff, usage } = await generateWithRetry({
       config,
       systemPrompt,
       messages,
@@ -344,8 +353,63 @@ export async function dispatchInboundToAiReply(
         console.warn(`[ai auto-reply] kit image ${size} failed (continuing):`, err)
       }
     }
+    if (unheardAudio) {
+      await alertUnanswered(args, 'chegou um áudio que a IA não conseguiu ouvir')
+    }
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
+    // Contato fora das automações: ficar quieto é o esperado.
+    if (err instanceof AutomationOptOutError) return
+    await alertUnanswered(args, 'a IA deu erro e não respondeu o cliente')
+  }
+}
+
+const RETRY_DELAY_MS = 2_000
+const RETRYABLE_CODES = new Set(['network_error', 'rate_limited', 'provider_error'])
+
+/** Uma segunda tentativa quando a falha do provedor costuma ser passageira. */
+async function generateWithRetry(
+  args: Parameters<typeof generateReply>[0],
+): ReturnType<typeof generateReply> {
+  try {
+    return await generateReply(args)
+  } catch (err) {
+    if (!(err instanceof AiError) || !RETRYABLE_CODES.has(err.code)) throw err
+    console.warn('[ai auto-reply] provider failed, trying once more:', err.message)
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
+    return generateReply(args)
+  }
+}
+
+/**
+ * PontuAll: avisa o dono quando o cliente ficou sem resposta da IA. No
+ * máximo um aviso por conversa a cada meia hora. Nunca lança erro.
+ */
+async function alertUnanswered(args: DispatchArgs, reason: string): Promise<void> {
+  try {
+    const limit = checkRateLimit(`ai-unanswered:${args.conversationId}`, {
+      limit: 1,
+      windowMs: 30 * 60_000,
+    })
+    if (!limit.success) return
+    const db = supabaseAdmin()
+    const { data } = await db
+      .from('messages')
+      .select('content_text, content_type')
+      .eq('conversation_id', args.conversationId)
+      .eq('sender_type', 'customer')
+      .order('created_at', { ascending: false })
+      .limit(1)
+    const last = data?.[0] as { content_text?: string | null; content_type?: string } | undefined
+    await sendOwnerAlert(db, {
+      accountId: args.accountId,
+      conversationId: args.conversationId,
+      contactId: args.contactId,
+      reason,
+      lastMessage: last?.content_text || (last?.content_type === 'audio' ? '[áudio]' : ''),
+    })
+  } catch (err) {
+    console.warn('[ai auto-reply] could not alert the owner:', err)
   }
 }
 

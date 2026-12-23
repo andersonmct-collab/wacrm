@@ -58,11 +58,78 @@ const TRANSCRIBE_PROMPT =
   'Responda somente com a transcrição, sem comentários. Se não houver fala, responda: (áudio sem fala)'
 
 const GEMINI_HOST = 'generativelanguage.googleapis.com'
+const OPENROUTER_HOST = 'openrouter.ai'
+
+/** Nome do formato que a OpenRouter espera para cada MIME do WhatsApp. */
+function audioFormat(mimeType: string): string {
+  if (mimeType.includes('mpeg')) return 'mp3'
+  if (mimeType.includes('mp4')) return 'm4a'
+  if (mimeType.includes('aac')) return 'aac'
+  return 'ogg'
+}
+
+/**
+ * Transcreve pela OpenRouter, com a mesma chave do atendente. O modelo de
+ * conversa (Claude) não ouve áudio, então a transcrição usa um modelo
+ * próprio. Se o primeiro falhar, tenta o segundo.
+ */
+async function transcribeWithOpenRouter(
+  config: AiConfig,
+  buffer: Buffer,
+  mimeType: string,
+): Promise<string | null> {
+  const models = (
+    process.env.OPENROUTER_TRANSCRIBE_MODELS || 'openai/whisper-1,openai/whisper-large-v3'
+  )
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean)
+  for (const model of models) {
+    try {
+      const res = await fetch(`${config.baseUrl!.replace(/\/+$/, '')}/audio/transcriptions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${config.apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          input_audio: { data: buffer.toString('base64'), format: audioFormat(mimeType) },
+          language: 'pt',
+        }),
+        signal: AbortSignal.timeout(30_000),
+      })
+      if (!res.ok) {
+        console.warn(
+          `[ai media] ${model} transcription failed:`,
+          res.status,
+          (await res.text().catch(() => '')).slice(0, 300),
+        )
+        continue
+      }
+      const data = (await res.json().catch(() => null)) as { text?: string } | null
+      const text = data?.text?.trim()
+      if (text) return text
+    } catch (err) {
+      console.warn(`[ai media] ${model} transcription failed:`, err)
+    }
+  }
+  return null
+}
+
+function hostOf(url: string | null | undefined): string | null {
+  try {
+    return url ? new URL(url).hostname : null
+  } catch {
+    return null
+  }
+}
 
 /**
  * Turn a voice note into text. Uses Gemini (the account key when the
- * agent runs on Gemini, or GEMINI_API_KEY) or OpenAI's transcription
- * endpoint when the agent runs on OpenAI. Returns null when no
+ * agent runs on Gemini, or GEMINI_API_KEY), OpenRouter when the agent
+ * runs there, or OpenAI's transcription endpoint when the agent runs on
+ * OpenAI. Returns null when no
  * transcription route is available or it fails.
  */
 async function transcribeAudio(
@@ -108,6 +175,9 @@ async function transcribeAudio(
       .trim()
     return text || null
   }
+  if (hostOf(config.baseUrl) === OPENROUTER_HOST) {
+    return transcribeWithOpenRouter(config, buffer, mimeType)
+  }
   if (config.provider === 'openai') {
     const form = new FormData()
     const ext = mimeType.includes('mpeg') ? 'mp3' : mimeType.includes('mp4') ? 'm4a' : 'ogg'
@@ -131,13 +201,19 @@ async function transcribeAudio(
  * Download the newest customer photos / PDFs (up to MAX_FILES) into
  * base64 on the messages, in place. Older references are discarded so
  * only recent files are sent to the model.
+ *
+ * Returns whether the customer's latest turn holds a voice note nobody
+ * could transcribe, so the caller can tell the owner to listen to it.
  */
 export async function hydrateAttachments(
   db: SupabaseClient,
   accountId: string,
   messages: ChatMessage[],
   config?: AiConfig,
-): Promise<void> {
+): Promise<{ unheardAudio: boolean }> {
+  const unheard = new Set<number>()
+  // Tudo depois da nossa última mensagem ainda está sem resposta.
+  const lastOurs = messages.map((m) => m.role).lastIndexOf('assistant')
   let budget = MAX_FILES
   let audioBudget = MAX_FILES
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -149,6 +225,7 @@ export async function hydrateAttachments(
     const audio = m.attachments[0]
     if (audio.mimeType.startsWith('audio/')) {
       delete m.attachments
+      if (i > lastOurs) unheard.add(i)
       if (!config || audioBudget <= 0 || !audio.url) continue
       audioBudget--
       try {
@@ -158,6 +235,7 @@ export async function hydrateAttachments(
         const transcript = await transcribeAudio(config, got.buffer, mime)
         if (!transcript) continue
         m.content = `${AUDIO_LABEL} (transcrição): ${transcript}`
+        unheard.delete(i)
         if (audio.messageId) {
           await db
             .from('messages')
@@ -194,6 +272,7 @@ export async function hydrateAttachments(
       m.content = `${m.content}${FAILED_NOTE}`
     }
   }
+  return { unheardAudio: unheard.size > 0 }
 }
 
 /** Copy of the transcript with every attachment removed (fallback path). */

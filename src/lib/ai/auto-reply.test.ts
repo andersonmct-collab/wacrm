@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import type { AiConfig } from './types'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { AiError, type AiConfig } from './types'
+import { AutomationOptOutError } from '@/lib/contacts/automation-opt-out'
 
 // Shared, hoisted mock state so the module mocks can close over it.
 const h = vi.hoisted(() => ({
@@ -10,6 +11,8 @@ const h = vi.hoisted(() => ({
   engineSendText: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
+  sendOwnerAlert: vi.fn(),
+  hydrateAttachments: vi.fn(),
   state: {
     conv: null as Record<string, unknown> | null,
     autoResponders: [] as { id: string }[],
@@ -25,6 +28,8 @@ vi.mock('./config', () => ({ loadAiConfig: h.loadAiConfig }))
 vi.mock('./context', () => ({ buildConversationContext: h.buildConversationContext }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
+vi.mock('./owner-alert', () => ({ sendOwnerAlert: h.sendOwnerAlert }))
+vi.mock('./media', () => ({ hydrateAttachments: h.hydrateAttachments }))
 vi.mock('@/lib/flows/meta-send', () => ({
   engineSendText: h.engineSendText,
   loadAccountMetaCredentials: h.loadAccountMetaCredentials,
@@ -134,6 +139,8 @@ beforeEach(() => {
     accessToken: 'tok',
   })
   h.sendTypingIndicator.mockResolvedValue(undefined)
+  h.sendOwnerAlert.mockResolvedValue(undefined)
+  h.hydrateAttachments.mockResolvedValue({ unheardAudio: false })
 })
 
 describe('dispatchInboundToAiReply — eligibility gates', () => {
@@ -360,5 +367,77 @@ describe('dispatchInboundToAiReply — handoff', () => {
     expect(pause?.isNull).toEqual([])
     expect(assign?.payload).toEqual({ assigned_agent_id: 'agent-7' })
     expect(assign?.isNull).toEqual(['assigned_agent_id'])
+  })
+})
+
+describe('dispatchInboundToAiReply — nobody is left without an answer (PontuAll)', () => {
+  // The alert is limited per conversation, so each test uses its own.
+  let n = 0
+  const args = () => ({ ...ARGS, conversationId: `conv-alert-${++n}` })
+  const reasons = () => h.sendOwnerAlert.mock.calls.map((c) => c[1].reason as string)
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+  const run = async (a: typeof ARGS) => {
+    const done = dispatchInboundToAiReply(a)
+    await vi.runAllTimersAsync()
+    await done
+  }
+
+  it('tries a passing provider failure once more and answers', async () => {
+    h.generateReply
+      .mockRejectedValueOnce(new AiError('502', { code: 'provider_error' }))
+      .mockResolvedValueOnce({ text: 'Hello!', handoff: false })
+    await run(args())
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+    expect(h.sendOwnerAlert).not.toHaveBeenCalled()
+  })
+
+  it('alerts the owner when the provider keeps failing, once per conversation', async () => {
+    h.generateReply.mockRejectedValue(new AiError('502', { code: 'provider_error' }))
+    const a = args()
+    await run(a)
+    await run(a)
+    expect(h.generateReply).toHaveBeenCalledTimes(4)
+    expect(reasons()).toEqual(['a IA deu erro e não respondeu o cliente'])
+  })
+
+  it('does not retry a rejected key', async () => {
+    h.generateReply.mockRejectedValue(new AiError('401', { code: 'invalid_key' }))
+    await run(args())
+    expect(h.generateReply).toHaveBeenCalledTimes(1)
+    expect(h.sendOwnerAlert).toHaveBeenCalledTimes(1)
+  })
+
+  it('alerts when WhatsApp refuses the reply', async () => {
+    h.engineSendText.mockRejectedValue(new Error('Meta API error'))
+    await run(args())
+    expect(h.sendOwnerAlert).toHaveBeenCalledTimes(1)
+  })
+
+  it('alerts when the conversation reached the reply cap', async () => {
+    h.state.conv = { assigned_agent_id: null, ai_autoreply_disabled: false, ai_reply_count: 3 }
+    await run(args())
+    expect(reasons()[0]).toContain('limite de respostas')
+  })
+
+  it('alerts about a voice note nobody could transcribe, and still answers', async () => {
+    h.hydrateAttachments.mockResolvedValue({ unheardAudio: true })
+    await run(args())
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+    expect(reasons()[0]).toContain('áudio')
+  })
+
+  it('stays quiet for a contact taken out of the automations', async () => {
+    h.engineSendText.mockRejectedValue(new AutomationOptOutError('contact-1'))
+    await run(args())
+    expect(h.sendOwnerAlert).not.toHaveBeenCalled()
   })
 })
