@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto'
 import { NextResponse, after } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { recordAdReferral, type WhatsAppReferral } from '@/lib/whatsapp/ad-referral'
@@ -34,6 +35,11 @@ import {
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook'
 import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync'
+import {
+  replayWebhookEvents,
+  settleWebhookEvent,
+  storeWebhookEvent,
+} from '@/lib/whatsapp/webhook-queue'
 
 // The `after()` callback in POST runs within this route's max duration.
 // Inbound processing can fan out to per-media Meta verification calls, so
@@ -165,8 +171,38 @@ interface WhatsAppWebhookEntry {
   }>
 }
 
+/**
+ * PontuAll: reprocessa mensagens que ficaram para trás (migration 073).
+ * Mesmo endereço do webhook porque a fila usa o processamento deste
+ * arquivo; só responde a quem manda o AUTOMATION_CRON_SECRET.
+ */
+async function replayFromCron(supplied: string) {
+  const expected = Buffer.from(process.env.AUTOMATION_CRON_SECRET ?? '')
+  const given = Buffer.from(supplied)
+  if (
+    expected.length === 0 ||
+    given.length !== expected.length ||
+    !timingSafeEqual(given, expected)
+  ) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+  try {
+    const result = await replayWebhookEvents<{ entry?: WhatsAppWebhookEntry[] }>(
+      supabaseAdmin(),
+      (body) => processWebhook(body, true),
+    )
+    return NextResponse.json(result)
+  } catch (error) {
+    console.error('[webhook] replay failed:', error)
+    return NextResponse.json({ error: 'Replay failed' }, { status: 500 })
+  }
+}
+
 // GET - Webhook verification
 export async function GET(request: Request) {
+  const cronSecret = request.headers?.get('x-cron-secret')
+  if (cronSecret) return replayFromCron(cronSecret)
+
   try {
     const { searchParams } = new URL(request.url)
     const mode = searchParams.get('hub.mode')
@@ -287,7 +323,20 @@ export async function POST(request: Request) {
   // (see issue #301). `after()` hands the callback to the runtime, which
   // keeps the function alive until it resolves (within the route's
   // maxDuration).
+  //
+  // PontuAll: `after()` does not survive a restart, so an event carrying a
+  // customer message is stored first and only cleared once processed. If
+  // the database can't take it we answer 503 and Meta redelivers.
+  const stored = await storeWebhookEvent(supabaseAdmin(), body)
+  if (stored.kind === 'unavailable') {
+    return NextResponse.json({ error: 'Temporarily unavailable' }, { status: 503 })
+  }
+
   after(async () => {
+    if (stored.kind === 'stored') {
+      await settleWebhookEvent(supabaseAdmin(), stored.id, () => processWebhook(body))
+      return
+    }
     try {
       await processWebhook(body)
     } catch (error) {
@@ -325,8 +374,16 @@ function metaTimestampToIso(timestamp: string): string | null {
   return Number.isFinite(seconds) ? new Date(seconds * 1000).toISOString() : null
 }
 
-async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
+/**
+ * Throws when a message could not be saved, so the queue retries the event.
+ * One bad message never stops the others in the same delivery.
+ */
+async function processWebhook(
+  body: { entry?: WhatsAppWebhookEntry[] },
+  isReplay = false,
+) {
   if (!body.entry) return
+  const failures: string[] = []
 
   for (const entry of body.entry) {
     for (const change of entry.changes) {
@@ -383,6 +440,7 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
           phoneNumberId,
           configError
         )
+        failures.push(`whatsapp_config: ${configError.message}`)
         continue
       }
 
@@ -410,25 +468,34 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
         const message = value.messages[i]
         const contact = value.contacts[i] || value.contacts[0]
 
-        await processMessage(
-          message,
-          contact,
-          // Tenancy — drives every contact / conversation lookup
-          // and the engines' active-row dispatch.
-          config.account_id,
-          // Audit / sender-of-record — used as the user_id on row
-          // inserts that need it for NOT NULL FK compliance. Always
-          // the admin who saved the WhatsApp config.
-          config.user_id,
-          decryptedAccessToken,
-          // Default ON: the column is NOT NULL DEFAULT TRUE, but a row
-          // read before migration 039 lands would have it undefined,
-          // and losing attachments is the failure mode worth avoiding.
-          config.mirror_inbound_media !== false
-        )
+        try {
+          await processMessage(
+            message,
+            contact,
+            // Tenancy — drives every contact / conversation lookup
+            // and the engines' active-row dispatch.
+            config.account_id,
+            // Audit / sender-of-record — used as the user_id on row
+            // inserts that need it for NOT NULL FK compliance. Always
+            // the admin who saved the WhatsApp config.
+            config.user_id,
+            decryptedAccessToken,
+            // Default ON: the column is NOT NULL DEFAULT TRUE, but a row
+            // read before migration 039 lands would have it undefined,
+            // and losing attachments is the failure mode worth avoiding.
+            config.mirror_inbound_media !== false,
+            isReplay
+          )
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error)
+          console.error('[webhook] message failed:', message.id, reason)
+          failures.push(`${message.id}: ${reason}`)
+        }
       }
     }
   }
+
+  if (failures.length > 0) throw new Error(failures.join('; '))
 }
 
 async function handleStatusUpdate(
@@ -597,6 +664,18 @@ async function handleReaction(
   }
 }
 
+/** Nothing, from either side, came after this message. */
+async function isLatestMessage(conversationId: string, metaId: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin()
+    .from('messages')
+    .select('message_id')
+    .eq('conversation_id', conversationId)
+    .order('created_at', { ascending: false })
+    .limit(1)
+  if (error) throw new Error(`latest message lookup: ${error.message}`)
+  return data?.[0]?.message_id === metaId
+}
+
 async function processMessage(
   message: WhatsAppMessage,
   contact: WaContactPayload | undefined,
@@ -611,7 +690,9 @@ async function processMessage(
   accessToken: string,
   // Per-account opt-out for the inbound-media mirror (migration 039).
   // See parseMessageContent for what it turns off.
-  mirrorMedia: boolean
+  mirrorMedia: boolean,
+  /** True when the queue is retrying an event that didn't finish. */
+  isReplay: boolean
 ) {
   // Phone number OR business-scoped user ID — Meta sends only the
   // latter for a sender who has adopted a WhatsApp username (#519).
@@ -633,7 +714,7 @@ async function processMessage(
     configOwnerUserId,
     identity
   )
-  if (!contactOutcome) return
+  if (!contactOutcome) throw new Error('contact could not be resolved')
   const contactRecord = contactOutcome.contact
 
   // Find or create conversation
@@ -642,7 +723,7 @@ async function processMessage(
     configOwnerUserId,
     contactRecord.id
   )
-  if (!convResult) return
+  if (!convResult) throw new Error('conversation could not be resolved')
   const conversation = convResult.conversation
 
   // Emit conversation.created as soon as the thread is opened — BEFORE
@@ -765,7 +846,7 @@ async function processMessage(
 
   if (msgError) {
     console.error('Error inserting message:', msgError)
-    return
+    throw new Error(`message insert: ${msgError.message}`)
   }
 
   // Replayed delivery: the message already exists, so acknowledge it as a
@@ -777,6 +858,17 @@ async function processMessage(
       '[webhook] duplicate inbound message ignored (idempotent replay):',
       message.id
     )
+    // PontuAll: the first attempt may have died after saving the message
+    // and before answering it. Only the reply is missing then.
+    if (isReplay && (await isLatestMessage(conversation.id, message.id))) {
+      await dispatchInboundToAiReply({
+        accountId,
+        conversationId: conversation.id,
+        contactId: contactRecord.id,
+        configOwnerUserId,
+        inboundMessageId: message.id,
+      })
+    }
     return
   }
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // Shared, hoisted state the module mocks close over. Reset per test.
 const h = vi.hoisted(() => ({
@@ -43,8 +43,69 @@ const h = vi.hoisted(() => ({
     broadcastRecipient: null as { id: string; status: string } | null,
     /** Patches applied to that broadcast_recipients row. */
     recipientUpdates: [] as Record<string, unknown>[],
+    /** The durable queue (migration 073). */
+    queue: [] as {
+      id: string
+      payload: unknown
+      attempts: number
+      claimed_at: string
+      last_error: string | null
+    }[],
+    queueInsertError: null as { code?: string; message: string } | null,
+    /** Error the message upsert resolves with, if any. */
+    messageUpsertError: null as { message: string } | null,
+    /** Newest message of the conversation, as Meta's id. */
+    latestMessageId: null as string | null,
   },
 }))
+
+/** Just enough of PostgREST for the queue: filters collect, then run. */
+function webhookEventsTable() {
+  type Row = (typeof h.state.queue)[number]
+  const run = (action: (rows: Row[]) => unknown) => {
+    const filters: ((r: Row) => boolean)[] = []
+    const chain = {
+      eq: (c: keyof Row, v: unknown) => (filters.push((r) => r[c] === v), chain),
+      lt: (c: keyof Row, v: never) => (filters.push((r) => (r[c] as never) < v), chain),
+      order: () => chain,
+      limit: () => chain,
+      select: () => chain,
+      then: (resolve: (v: unknown) => unknown) => {
+        const rows = h.state.queue.filter((r) => filters.every((f) => f(r)))
+        return Promise.resolve({ data: action(rows), error: null }).then(resolve)
+      },
+    }
+    return chain
+  }
+  return {
+    insert: ({ payload }: { payload: unknown }) => ({
+      select: () => ({
+        single: () => {
+          if (h.state.queueInsertError) {
+            return Promise.resolve({ data: null, error: h.state.queueInsertError })
+          }
+          const row = {
+            id: `evt-${h.state.queue.length + 1}`,
+            payload,
+            attempts: 0,
+            claimed_at: new Date().toISOString(),
+            last_error: null,
+          }
+          h.state.queue.push(row)
+          return Promise.resolve({ data: { id: row.id }, error: null })
+        },
+      }),
+    }),
+    select: () => run((rows) => rows.map((r) => ({ ...r }))),
+    update: (patch: Partial<Row>) =>
+      run((rows) => rows.map((r) => ({ id: Object.assign(r, patch).id }))),
+    delete: () =>
+      run((rows) => {
+        h.state.queue = h.state.queue.filter((r) => !rows.includes(r))
+        return null
+      }),
+  }
+}
 
 vi.mock('next/server', () => ({
   after: (cb: () => Promise<void> | void) => {
@@ -179,11 +240,21 @@ vi.mock('@supabase/supabase-js', () => ({
               }
             },
           }
+        case 'webhook_events':
+          return webhookEventsTable()
         case 'messages':
           return {
             // lookupInternalIdByMetaId: select('id').eq().eq().maybeSingle()
+            // isLatestMessage: select('message_id').eq().order().limit()
             select: () => ({
               eq: () => ({
+                order: () => ({
+                  limit: () =>
+                    Promise.resolve({
+                      data: [{ message_id: h.state.latestMessageId }],
+                      error: null,
+                    }),
+                }),
                 eq: () => ({
                   maybeSingle: () =>
                     Promise.resolve({
@@ -199,8 +270,8 @@ vi.mock('@supabase/supabase-js', () => ({
               return {
                 select: () =>
                   Promise.resolve({
-                    data: h.state.messageUpsertResult,
-                    error: null,
+                    data: h.state.messageUpsertError ? null : h.state.messageUpsertResult,
+                    error: h.state.messageUpsertError,
                   }),
               }
             },
@@ -277,7 +348,7 @@ vi.mock('@/lib/whatsapp/message-status-sync', () => ({
   applyMessageStatus: h.applyMessageStatus,
 }))
 
-import { POST } from './route'
+import { GET, POST } from './route'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
 import { findExistingContact } from '@/lib/contacts/dedupe'
 import { handleTemplateWebhookChange } from '@/lib/whatsapp/template-webhook'
@@ -381,6 +452,10 @@ beforeEach(() => {
   h.state.whatsappConfigLookups = []
   h.state.broadcastRecipient = null
   h.state.recipientUpdates = []
+  h.state.queue = []
+  h.state.queueInsertError = null
+  h.state.messageUpsertError = null
+  h.state.latestMessageId = null
   mockFindExistingContact.mockResolvedValue({
     id: 'contact-1',
     name: 'Ada',
@@ -1227,5 +1302,130 @@ describe('inbound webhook: first_inbound_message fires once', () => {
     h.state.messageUpsertResult = []
     await runWebhook()
     expect(h.state.firstInboundClaims).toBe(0)
+  })
+})
+
+describe('inbound webhook: durable queue (PontuAll)', () => {
+  const SECRET = 'cron-test-secret'
+  const runCron = (secret = SECRET) =>
+    GET(
+      new Request('http://localhost/api/whatsapp/webhook', {
+        headers: { 'x-cron-secret': secret },
+      }),
+    ) as unknown as Promise<{ body: Record<string, unknown>; init?: { status?: number } }>
+  /** Pretend the first attempt happened long enough ago to be retried. */
+  const age = () => {
+    for (const row of h.state.queue) row.claimed_at = '2020-01-01T00:00:00.000Z'
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('AUTOMATION_CRON_SECRET', SECRET)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  it('stores the event before acking and clears it once processed', async () => {
+    await POST(inboundRequest())
+    expect(h.state.queue).toHaveLength(1)
+    for (const cb of h.state.afterCallbacks) await cb()
+    expect(h.state.queue).toHaveLength(0)
+  })
+
+  it('asks Meta to redeliver when the database cannot store the event', async () => {
+    h.state.queueInsertError = { message: 'connection refused' }
+    const res = (await POST(inboundRequest())) as unknown as { init: { status: number } }
+    expect(res.init.status).toBe(503)
+    expect(h.state.afterCallbacks).toHaveLength(0)
+  })
+
+  it('still processes when the table does not exist yet', async () => {
+    h.state.queueInsertError = { code: 'PGRST205', message: 'no such table' }
+    await runWebhook()
+    expect(h.state.upsertCalls).toHaveLength(1)
+  })
+
+  it('does not queue delivery statuses', async () => {
+    await POST(
+      signedPost(
+        JSON.stringify({
+          entry: [
+            {
+              changes: [
+                {
+                  field: 'messages',
+                  value: {
+                    metadata: { phone_number_id: 'pn-1' },
+                    statuses: [{ id: 'w', status: 'read', timestamp: '1700000000' }],
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    )
+    expect(h.state.queue).toHaveLength(0)
+  })
+
+  it('keeps a message the database refused and saves it on the next run', async () => {
+    h.state.messageUpsertError = { message: 'timeout' }
+    await runWebhook()
+    expect(h.state.queue).toHaveLength(1)
+    expect(h.state.queue[0].last_error).toContain('timeout')
+    expect(h.dispatchInboundToAiReply).not.toHaveBeenCalled()
+
+    h.state.messageUpsertError = null
+    age()
+    const res = await runCron()
+    expect(res.body).toEqual({ replayed: 1, failed: 0, gaveUp: 0 })
+    expect(h.state.queue).toHaveLength(0)
+    expect(h.dispatchInboundToAiReply).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers after a crash that happened between saving and replying', async () => {
+    await POST(inboundRequest()) // the server restarts: after() never runs
+    h.state.messageUpsertResult = []
+    h.state.latestMessageId = TEXT_MESSAGE.id
+    age()
+    await runCron()
+    expect(h.dispatchInboundToAiReply).toHaveBeenCalledTimes(1)
+    expect(h.state.rpcCalls).toEqual([])
+  })
+
+  it('does not answer twice when a reply already went out', async () => {
+    await POST(inboundRequest())
+    h.state.messageUpsertResult = []
+    h.state.latestMessageId = 'wamid.OUR-REPLY'
+    age()
+    await runCron()
+    expect(h.dispatchInboundToAiReply).not.toHaveBeenCalled()
+    expect(h.state.queue).toHaveLength(0)
+  })
+
+  it('leaves an event that may still be in progress alone', async () => {
+    await POST(inboundRequest())
+    const res = await runCron()
+    expect(res.body).toEqual({ replayed: 0, failed: 0, gaveUp: 0 })
+    expect(h.state.queue).toHaveLength(1)
+  })
+
+  it('stops retrying after the last attempt and keeps the row', async () => {
+    h.state.messageUpsertError = { message: 'always broken' }
+    await POST(inboundRequest())
+    for (let i = 0; i < 8; i++) {
+      age()
+      await runCron()
+    }
+    expect(h.state.queue).toHaveLength(1)
+    expect(h.state.queue[0].attempts).toBe(6)
+  })
+
+  it('refuses a wrong or unset cron secret', async () => {
+    expect((await runCron('nope')).init?.status).toBe(401)
+    vi.stubEnv('AUTOMATION_CRON_SECRET', '')
+    expect((await runCron('anything')).init?.status).toBe(401)
   })
 })

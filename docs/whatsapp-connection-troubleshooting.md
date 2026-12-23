@@ -196,3 +196,17 @@ If the server cannot reach `graph.facebook.com` at all:
 * `src/app/api/whatsapp/config/route.ts` — the connect flow. Every
   Meta failure returns `{ error, meta: { code, subcode, fbtrace_id,
   step, field, message } }`.
+
+## Mensagens que ficaram para trás (PontuAll)
+
+Cada mensagem recebida é gravada em `webhook_events` antes de o CRM
+confirmar o recebimento à Meta e apagada quando termina de ser processada.
+Se o servidor reiniciar no meio, o cron abaixo processa o que sobrou, a
+cada 5 minutos (até 6 tentativas):
+
+```
+*/5 * * * * /bin/bash -c 'set -a; . ~/domains/crm.pontuall.com.br/hbuilds/config/.env; curl -s -m 120 -H "x-cron-secret: $AUTOMATION_CRON_SECRET" https://crm.pontuall.com.br/api/whatsapp/webhook'
+```
+
+Uma linha com `attempts = 6` precisa de olhar humano: o motivo está em
+`last_error`.
