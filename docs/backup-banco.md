@@ -8,10 +8,10 @@ uma por dia.
 O cron da Hostinger chama `/api/maintenance/backup` uma vez por dia. A rota:
 
 - lê todas as tabelas e grava `dados-AAAA-MM-DD.json.gz` em
-  `~/crm-backups/`, fora da pasta pública do site;
+  `~/domains/crm.pontuall.com.br/crm-backups/`, fora da pasta pública do site;
 - lê o arquivo de volta para conferir e guarda os últimos 30;
 - copia fotos, áudios e PDFs que ainda não estavam em
-  `~/crm-backups/midia/`;
+  `~/domains/crm.pontuall.com.br/crm-backups/midia/`;
 - se algo falhar, manda uma notificação para o celular do dono.
 
 A senha de login não entra na cópia. As chaves da Meta e da IA entram
@@ -40,7 +40,7 @@ num banco que já tenha mensagens.
      > restaurar.sql
    ```
 4. Aplique: `psql "$NOVA_DB_URL" -v ON_ERROR_STOP=1 -f restaurar.sql`.
-5. Envie `~/crm-backups/midia/` para os baldes de mesmo nome no Storage.
+5. Envie `~/domains/crm.pontuall.com.br/crm-backups/midia/` para os baldes de mesmo nome no Storage.
 6. Troque na Hostinger as variáveis do Supabase e publique de novo.
 
 Os gatilhos ficam desligados durante a restauração, então nada é reenviado
