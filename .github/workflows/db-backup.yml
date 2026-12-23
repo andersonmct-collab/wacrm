@@ -1,6 +1,9 @@
-name: Backup diário do banco (PontuAll)
+name: Backup do banco no GitHub (PontuAll)
 
-# Copia o banco do Supabase todo dia, criptografa com a senha de backup
+# Segunda cópia, opcional. A cópia diária é feita pelo próprio CRM na
+# Hostinger (docs/backup-banco.md).
+#
+# Copia o banco do Supabase, criptografa com a senha de backup
 # e guarda como "artifact" do GitHub por 30 dias.
 #
 # O repositório é público, então a cópia SÓ sai criptografada (AES-256,
@@ -16,8 +19,9 @@ name: Backup diário do banco (PontuAll)
 # e aplicar roles.sql, schema.sql e data.sql (ver docs/backup-banco.md).
 
 on:
-  schedule:
-    - cron: '17 6 * * *'   # 03:17 em Brasília
+  # Ligue depois de cadastrar os segredos:
+  # schedule:
+  #   - cron: '17 6 * * *'   # 03:17 em Brasília
   workflow_dispatch: {}
 
 permissions:
@@ -39,18 +43,16 @@ jobs:
           PASS: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           if [ -z "$DB_URL" ] || [ -z "$PASS" ]; then
-            echo "::notice::Backup desativado: faltam os segredos SUPABASE_DB_URL e BACKUP_PASSPHRASE."
-            echo "SKIP=1" >> "$GITHUB_ENV"
+            echo "::error::Nenhuma cópia foi feita: faltam os segredos SUPABASE_DB_URL e BACKUP_PASSPHRASE."
+            exit 1
           fi
 
       - name: Instalar a CLI do Supabase
-        if: env.SKIP != '1'
         uses: supabase/setup-cli@v3
         with:
           version: 2.113.0
 
       - name: Copiar o banco (estrutura, dados e papéis)
-        if: env.SKIP != '1'
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
@@ -63,7 +65,6 @@ jobs:
           test -s backup/schema.sql
 
       - name: Criptografar
-        if: env.SKIP != '1'
         env:
           PASS: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
@@ -78,7 +79,6 @@ jobs:
           ls -la "$NAME.tar.gz.gpg"
 
       - name: Guardar por 30 dias
-        if: env.SKIP != '1'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.NAME }}
