@@ -10,7 +10,9 @@ import { sendOwnerAlert } from './owner-alert'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import { extractKitMarkers, kitImageUrl } from './kit-images'
+import { BILL_RANGE_BUTTONS, extractBillRangeMarker } from './bill-range-buttons'
 import {
+  engineSendInteractiveButtons,
   engineSendMedia,
   engineSendText,
   loadAccountMetaCredentials,
@@ -236,7 +238,10 @@ export async function dispatchInboundToAiReply(
     })
 
     // PontuAll: marcadores [[KIT:600]] viram cartões de kit (imagens).
-    const { text, kits } = extractKitMarkers(rawText ?? '')
+    // e [[FAIXAS]] vira os botões da faixa da conta de luz.
+    const marked = extractKitMarkers(rawText ?? '')
+    const kits = marked.kits
+    const { text, showButtons } = extractBillRangeMarker(marked.text)
 
     if (handoff || (!text && kits.length === 0)) {
       // The model can't (or shouldn't) answer — stop auto-replying on
@@ -270,7 +275,7 @@ export async function dispatchInboundToAiReply(
       // default message so the customer is never left in silence.
       const handoffText =
         text ||
-        'Boa pergunta! Vou pedir pro nosso especialista te responder isso certinho. Ele te chama por aqui em instantes. 😉'
+        'Certo! Já avisei nosso especialista e ele te responde por aqui assim que puder 😊'
       if (
         !(inboundMessageId && (await hasNewerInbound(db, conversationId, inboundMessageId)))
       ) {
@@ -328,7 +333,17 @@ export async function dispatchInboundToAiReply(
     }
     if (claimed !== true) return
 
-    if (text) {
+    if (text && showButtons) {
+      await engineSendInteractiveButtons({
+        accountId,
+        userId: configOwnerUserId,
+        conversationId,
+        contactId,
+        bodyText: text,
+        buttons: BILL_RANGE_BUTTONS,
+        aiGenerated: true,
+      })
+    } else if (text) {
       await engineSendText({
         accountId,
         userId: configOwnerUserId,

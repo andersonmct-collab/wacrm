@@ -69,49 +69,67 @@ function audioFormat(mimeType: string): string {
 }
 
 /**
- * Transcreve pela OpenRouter, com a mesma chave do atendente. O modelo de
- * conversa (Claude) não ouve áudio, então a transcrição usa um modelo
- * próprio. Se o primeiro falhar, tenta o segundo.
+ * Conta no OpenRouter (Claude não ouve áudio): transcreve com um modelo do
+ * Gemini pela mesma chave e, se ele falhar, com o Whisper. As variáveis
+ * OPENROUTER_TRANSCRIBE_MODEL e OPENROUTER_TRANSCRIBE_FALLBACK trocam os
+ * modelos.
  */
 async function transcribeWithOpenRouter(
   config: AiConfig,
   buffer: Buffer,
   mimeType: string,
 ): Promise<string | null> {
-  const models = (
-    process.env.OPENROUTER_TRANSCRIBE_MODELS || 'openai/whisper-1,openai/whisper-large-v3'
-  )
-    .split(',')
-    .map((m) => m.trim())
-    .filter(Boolean)
-  for (const model of models) {
+  const audio = { data: buffer.toString('base64'), format: audioFormat(mimeType) }
+  const attempts: {
+    path: string
+    body: Record<string, unknown>
+    read: (json: unknown) => string | undefined
+  }[] = [
+    {
+      path: 'chat/completions',
+      body: {
+        model: process.env.OPENROUTER_TRANSCRIBE_MODEL || 'google/gemini-3.1-flash-lite',
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: TRANSCRIBE_PROMPT },
+              { type: 'input_audio', input_audio: audio },
+            ],
+          },
+        ],
+      },
+      read: (json) =>
+        (json as { choices?: { message?: { content?: string } }[] } | null)?.choices?.[0]
+          ?.message?.content,
+    },
+    {
+      path: 'audio/transcriptions',
+      body: {
+        model: process.env.OPENROUTER_TRANSCRIBE_FALLBACK || 'openai/whisper-1',
+        input_audio: audio,
+        language: 'pt',
+      },
+      read: (json) => (json as { text?: string } | null)?.text,
+    },
+  ]
+  for (const { path, body, read } of attempts) {
     try {
-      const res = await fetch(`${config.baseUrl!.replace(/\/+$/, '')}/audio/transcriptions`, {
+      const res = await fetch(`https://${OPENROUTER_HOST}/api/v1/${path}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${config.apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          input_audio: { data: buffer.toString('base64'), format: audioFormat(mimeType) },
-          language: 'pt',
-        }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.apiKey}` },
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(30_000),
       })
       if (!res.ok) {
-        console.warn(
-          `[ai media] ${model} transcription failed:`,
-          res.status,
-          (await res.text().catch(() => '')).slice(0, 300),
-        )
+        const detail = (await res.text().catch(() => '')).slice(0, 300)
+        console.warn(`[ai media] ${body.model} transcription failed:`, res.status, detail)
         continue
       }
-      const data = (await res.json().catch(() => null)) as { text?: string } | null
-      const text = data?.text?.trim()
+      const text = read(await res.json().catch(() => null))?.trim()
       if (text) return text
     } catch (err) {
-      console.warn(`[ai media] ${model} transcription failed:`, err)
+      console.warn(`[ai media] ${body.model} transcription failed:`, err)
     }
   }
   return null

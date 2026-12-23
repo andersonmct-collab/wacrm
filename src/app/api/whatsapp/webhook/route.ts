@@ -24,6 +24,7 @@ import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
+import { isBillRangeReply } from '@/lib/ai/bill-range-buttons'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import { inboxUrl, previewForMessage, sendPushToAccount } from '@/lib/push/send'
 import {
@@ -664,6 +665,22 @@ async function handleReaction(
   }
 }
 
+/** Text or media the AI answers; taps on menus belong to flows. */
+function isForAi(
+  messageType: string,
+  contentType: string,
+  interactiveReplyId: string | null,
+  text: string,
+): boolean {
+  // PontuAll: toque num botão de resposta rápida de MODELO (ex.: "Quero
+  // a simulação" da retomada) também vai para a IA responder.
+  // Os botões da faixa da conta também: quem mandou foi a própria IA.
+  if (interactiveReplyId && messageType !== 'button' && !isBillRangeReply(interactiveReplyId)) {
+    return false
+  }
+  return text.trim() !== '' || ['image', 'document', 'audio', 'video'].includes(contentType)
+}
+
 /** Nothing, from either side, came after this message. */
 async function isLatestMessage(conversationId: string, metaId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin()
@@ -860,7 +877,11 @@ async function processMessage(
     )
     // PontuAll: the first attempt may have died after saving the message
     // and before answering it. Only the reply is missing then.
-    if (isReplay && (await isLatestMessage(conversation.id, message.id))) {
+    if (
+      isReplay &&
+      isForAi(message.type, contentType, interactiveReplyId, contentText ?? '') &&
+      (await isLatestMessage(conversation.id, message.id))
+    ) {
       await dispatchInboundToAiReply({
         accountId,
         conversationId: conversation.id,
@@ -1056,15 +1077,9 @@ async function processMessage(
   // the account has enabled it. Awaited inside `after()` (same reason as
   // the webhook dispatch below); `dispatchInboundToAiReply` owns its
   // eligibility gates + try/catch and never throws.
-  const isCustomerMedia = ['image', 'document', 'audio', 'video'].includes(
-    String(contentType),
-  )
   if (
     !contentConsumed &&
-    // PontuAll: toque num botão de resposta rápida de MODELO (ex.: "Quero
-    // a simulação" da retomada) também vai para a IA responder.
-    (!interactiveReplyId || message.type === 'button') &&
-    (inboundText.trim() || isCustomerMedia)
+    isForAi(message.type, contentType, interactiveReplyId, inboundText)
   ) {
     await dispatchInboundToAiReply({
       accountId,

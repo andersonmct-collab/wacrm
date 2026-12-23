@@ -95,6 +95,7 @@ export async function generateOpenAiCompatible(
 ): Promise<ProviderResult> {
   const { apiKey, model, systemPrompt, messages, timeoutMs, baseUrl } = args
   const endpoint = normalizeOpenAiCompatibleBaseUrl(baseUrl ?? '')
+  const alwaysThinks = /claude-(opus|sonnet)-5[.-]6/.test(model)
 
   let deliverable = false
   try {
@@ -124,11 +125,13 @@ export async function generateOpenAiCompatible(
       body: JSON.stringify({
         model,
         messages: [{ role: 'system', content: systemPrompt }, ...mergeConsecutive(messages).map(toOpenAiMessage)],
-        max_tokens: MAX_OUTPUT_TOKENS,
+        // Opus/Sonnet 5.6 sempre raciocinam, e o raciocínio sai deste limite:
+        // com 1024 a resposta pode vir vazia. O padrão deles é "medium".
+        max_tokens: alwaysThinks ? Math.max(MAX_OUTPUT_TOKENS, 4096) : MAX_OUTPUT_TOKENS,
         // PontuAll: optional, e.g. "low" for Gemini — faster replies and
         // less of the token budget spent on hidden reasoning.
-        ...(process.env.AI_REASONING_EFFORT
-          ? { reasoning_effort: process.env.AI_REASONING_EFFORT }
+        ...(process.env.AI_REASONING_EFFORT || alwaysThinks
+          ? { reasoning_effort: process.env.AI_REASONING_EFFORT || 'low' }
           : {}),
       }),
       signal: AbortSignal.timeout(timeoutMs),

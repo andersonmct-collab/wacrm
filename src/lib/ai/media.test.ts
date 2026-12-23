@@ -8,7 +8,10 @@ vi.mock('@/lib/whatsapp/meta-api', () => ({ downloadMedia: vi.fn(), getMediaUrl:
 import { hydrateAttachments } from './media'
 
 const AUDIO_URL = 'https://proj.supabase.co/storage/v1/object/public/chat-media/a.ogg'
+const CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions'
 const STT_URL = 'https://openrouter.ai/api/v1/audio/transcriptions'
+const isStt = (url: string) => url === CHAT_URL || url === STT_URL
+const chatText = (content: string) => Response.json({ choices: [{ message: { content } }] })
 
 const config: AiConfig = {
   provider: 'openai_compatible',
@@ -45,15 +48,15 @@ const fetchMock = vi.fn()
 /** One response per transcription attempt, in order. */
 function transcriptions(...responses: Response[]) {
   fetchMock.mockImplementation(async (url: string) =>
-    url === STT_URL
+    isStt(url)
       ? responses.shift()!
       : new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'audio/ogg' } }),
   )
 }
 const sttCalls = () =>
   fetchMock.mock.calls
-    .filter(([url]) => url === STT_URL)
-    .map(([, init]) => ({ headers: init.headers, body: JSON.parse(init.body) }))
+    .filter(([url]) => isStt(url))
+    .map(([url, init]) => ({ url, headers: init.headers, body: JSON.parse(init.body) }))
 
 beforeEach(() => {
   saved = []
@@ -70,7 +73,7 @@ afterEach(() => {
 
 describe('hydrateAttachments — voice notes on OpenRouter', () => {
   it('transcribes with the agent key and saves the text on the message', async () => {
-    transcriptions(Response.json({ text: ' Minha conta vem 600 reais ' }))
+    transcriptions(chatText(' Minha conta vem 600 reais '))
     const messages = [audioTurn()]
     const result = await hydrateAttachments(db, 'acc', messages, config)
 
@@ -81,20 +84,24 @@ describe('hydrateAttachments — voice notes on OpenRouter', () => {
     expect(result).toEqual({ unheardAudio: false })
     const [call] = sttCalls()
     expect(call.headers.Authorization).toBe('Bearer test-key')
-    expect(call.body).toEqual({
+    expect(call.url).toBe(CHAT_URL)
+    expect(call.body.model).toBe('google/gemini-3.1-flash-lite')
+    expect(call.body.messages[0].content[1]).toEqual({
+      type: 'input_audio',
+      input_audio: { data: 'AQID', format: 'ogg' },
+    })
+  })
+
+  it('falls back to Whisper', async () => {
+    transcriptions(new Response('busy', { status: 503 }), Response.json({ text: 'oi' }))
+    const result = await hydrateAttachments(db, 'acc', [audioTurn()], config)
+    const [, second] = sttCalls()
+    expect(second.url).toBe(STT_URL)
+    expect(second.body).toEqual({
       model: 'openai/whisper-1',
       input_audio: { data: 'AQID', format: 'ogg' },
       language: 'pt',
     })
-  })
-
-  it('falls back to the second model', async () => {
-    transcriptions(new Response('busy', { status: 503 }), Response.json({ text: 'oi' }))
-    const result = await hydrateAttachments(db, 'acc', [audioTurn()], config)
-    expect(sttCalls().map((c) => c.body.model)).toEqual([
-      'openai/whisper-1',
-      'openai/whisper-large-v3',
-    ])
     expect(result.unheardAudio).toBe(false)
   })
 

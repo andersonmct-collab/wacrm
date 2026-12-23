@@ -1395,6 +1395,21 @@ describe('inbound webhook: durable queue (PontuAll)', () => {
     expect(h.state.rpcCalls).toEqual([])
   })
 
+  it('sends a bill-range button tap to the AI, but not a menu tap', async () => {
+    const tap = (id: string) => ({
+      id: `wamid.${id}`,
+      from: '15551230000',
+      timestamp: '1700000000',
+      type: 'interactive',
+      interactive: { type: 'button_reply', button_reply: { id, title: 'Até R$ 400' } },
+    })
+    await runWebhook(tap('menu_1'))
+    expect(h.dispatchInboundToAiReply).not.toHaveBeenCalled()
+    h.state.afterCallbacks = []
+    await runWebhook(tap('faixa_conta_ate_400'))
+    expect(h.dispatchInboundToAiReply).toHaveBeenCalledTimes(1)
+  })
+
   it('does not answer twice when a reply already went out', async () => {
     await POST(inboundRequest())
     h.state.messageUpsertResult = []

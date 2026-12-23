@@ -327,6 +327,8 @@ interface SendInteractiveButtonsEngineArgs {
   buttons: InteractiveButton[]
   headerText?: string
   footerText?: string
+  /** Marks the persisted row `ai_generated = true` (AI auto-reply sends). */
+  aiGenerated?: boolean
 }
 
 interface SendInteractiveListEngineArgs {
@@ -501,6 +503,7 @@ async function sendInteractiveViaMeta(
     interactive_payload: interactivePayload,
     message_id: waMessageId,
     status: 'sent',
+    ai_generated: input.kind === 'buttons' ? (input.aiGenerated ?? false) : false,
   })
   if (msgErr) {
     throw new Error(t('send.dbInsertFailed', { message: msgErr.message }))
